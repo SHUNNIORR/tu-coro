@@ -1,10 +1,14 @@
-import { env, fail, getRoom, json } from "@/lib/server";
+import { env, fail, getRoom, isHost, json, notifyRoom } from "@/lib/server";
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/rooms/[code]">) {
   const { code } = await ctx.params;
   const e = await env();
   const room = await getRoom(e.DB, code);
-  if (!room) return fail("La sala no existe o ya se cerró", 404);
+  if (!room) {
+    // 410 deja a los clientes distinguir "terminó" de "no existe" para mostrar la pantalla de cierre
+    const closed = await e.DB.prepare("SELECT 1 FROM rooms WHERE code = ? AND status = 'closed'").bind(code.toUpperCase()).first();
+    return closed ? fail("El host terminó esta sala", 410) : fail("La sala no existe", 404);
+  }
   const { results } = await e.DB.prepare(
     `SELECT q.id, q.youtube_id, q.title, q.channel, q.thumbnail, q.position, q.status, q.participant_id, p.nickname, p.color
      FROM queue_items q JOIN participants p ON p.id = q.participant_id
@@ -14,4 +18,16 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/rooms/[code]">)
     .bind(room.id)
     .all();
   return json({ room: { code: room.code, name: room.name }, queue: results });
+}
+
+// Terminar la sala: solo el host. Después de esto no se puede unir nadie ni agregar canciones.
+export async function DELETE(req: Request, ctx: RouteContext<"/api/rooms/[code]">) {
+  const { code } = await ctx.params;
+  const e = await env();
+  const room = await getRoom(e.DB, code);
+  if (!room) return fail("La sala no existe o ya se cerró", 404);
+  if (!(await isHost(room, req))) return fail("Solo el host puede terminar la sala", 403);
+  await e.DB.prepare("UPDATE rooms SET status = 'closed' WHERE id = ?").bind(room.id).run();
+  await notifyRoom(e, room);
+  return json({ ok: true });
 }

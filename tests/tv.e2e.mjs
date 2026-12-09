@@ -198,6 +198,29 @@ if (process.env.RESTART_CMD) {
   });
 }
 
+await test("el host termina la sala con confirmación; TV y celular muestran el cierre", async () => {
+  // la prueba anterior dejó al celular en la pantalla de nickname: vuelve a entrar
+  await phone.getByLabel(/nombre/i).fill("Ana otra vez");
+  await phone.getByRole("button", { name: "Entrar a la sala" }).click();
+  await phone.getByText(/Hola, Ana otra vez/i).waitFor();
+  await aside.getByRole("button", { name: "Terminar sala" }).click();
+  await aside.getByRole("button", { name: "Cancelar" }).click(); // cancelar no cierra nada
+  assert.equal((await fetch(`${BASE}/api/rooms/${code}`)).status, 200);
+  await aside.getByRole("button", { name: "Terminar sala" }).click();
+  await aside.getByRole("button", { name: "Sí, terminar" }).click();
+  await tv.getByText("Se acabó").waitFor();
+  await phone.getByText("Se acabó").waitFor({ timeout: 10000 }); // le llega por WebSocket, sin recargar
+  assert.equal((await fetch(`${BASE}/api/rooms/${code}`)).status, 410);
+  // alguien que llega tarde con el QR no puede unirse
+  const late = await phoneCtx.newPage();
+  await late.goto(`${BASE}/r/${code}`);
+  await late.evaluate((c) => localStorage.removeItem(`karaoke:guest:${c}`), code);
+  await late.reload();
+  await late.getByLabel(/nombre/i).fill("Tarde");
+  await late.getByRole("button", { name: "Entrar a la sala" }).click();
+  await late.getByRole("alert").getByText(/cerró/).waitFor();
+});
+
 await browser.close();
 console.log(`\n${passed} OK, ${failed.length} fallidas`);
 process.exit(failed.length ? 1 : 0);

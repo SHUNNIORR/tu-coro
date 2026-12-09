@@ -2,6 +2,7 @@
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api, guestKey, useRoom, useStored, type Guest } from "@/lib/client";
+import { RoomClosed } from "@/components/RoomClosed";
 import { RoomCode } from "@/components/RoomCode";
 import { useToast } from "@/components/Toast";
 
@@ -54,12 +55,13 @@ function Join({ code, onJoin }: { code: string; onJoin: (g: Guest) => void }) {
 }
 
 function Room({ code, guest }: { code: string; guest: Guest }) {
-  const { state, error } = useRoom(code);
+  const { state, error, closed } = useRoom(code);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [toast, notify] = useToast("inset-x-4 bottom-6 flex justify-center");
 
+  if (closed) return <RoomClosed />;
   if (error && !state) return <p role="alert" className="p-6 text-lg text-flare">{error}</p>;
   if (!state) return <p role="status" className="p-6 text-dim">Cargando la sala…</p>;
 

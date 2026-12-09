@@ -254,5 +254,29 @@ await test("WebSocket: ping recibe pong y rutas inválidas no conectan", async (
   assert.notEqual((await fetch(`${BASE}/ws/abc`)).status, 101);
 });
 
+// ---------- Terminar la sala ----------
+await test("solo el host termina la sala; después nadie entra ni agrega y el GET da 410", async () => {
+  const r = await newRoom("Para cerrar");
+  const guest = (await join(r.code, "Ana")).data;
+  await add(r.code, guest.token, OK_VIDEO);
+  const sock = await openSocket(r.code);
+  const end = (token) => call(`/api/rooms/${r.code}`, { method: "DELETE", token });
+  assert.equal((await end(guest.token)).status, 403);
+  assert.equal((await end(undefined)).status, 403);
+  assert.equal((await end(room.hostToken)).status, 403, "host de otra sala");
+  assert.equal((await end(r.hostToken)).status, 200);
+  await tick();
+  assert.ok(sock.msgs.includes(JSON.stringify({ type: "changed" })), "avisa por WebSocket");
+  sock.ws.close();
+  const after = await call(`/api/rooms/${r.code}`);
+  assert.equal(after.status, 410);
+  assert.match(after.data.error, /terminó/);
+  assert.equal((await join(r.code, "Beto")).status, 404);
+  assert.equal((await add(r.code, guest.token, OK_VIDEO)).status, 404);
+  assert.equal((await advance(r.code, r.hostToken)).status, 404);
+  assert.equal((await end(r.hostToken)).status, 404, "terminar dos veces");
+  assert.equal((await call("/api/rooms/ZZZZZZ")).status, 404, "una sala inexistente sigue dando 404");
+});
+
 console.log(`\n${passed} OK, ${failed.length} fallidas`);
 process.exit(failed.length ? 1 : 0);

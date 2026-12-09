@@ -46,11 +46,12 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
 export function useRoom(code: string) {
   const [state, setState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [closed, setClosed] = useState(false);
 
   const refresh = useCallback(() => {
     api<RoomState>(`/api/rooms/${code}`).then(
       (s) => (setState(s), setError(null)),
-      (e: Error) => setError(e.message),
+      (e: Error & { status?: number }) => (e.status === 410 ? setClosed(true) : setError(e.message)),
     );
   }, [code]);
 
@@ -81,7 +82,7 @@ export function useRoom(code: string) {
     };
   }, [code, refresh]);
 
-  return { state, error, refresh };
+  return { state, error, closed, refresh };
 }
 
 // Posición fraccionaria para mover el ítem `i` una casilla arriba (-1) o abajo (+1) entre los en cola.

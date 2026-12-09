@@ -3,6 +3,7 @@ import { useParams } from "next/navigation";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import { api, hostKey, movedPosition, useRoom, useStored } from "@/lib/client";
+import { RoomClosed } from "@/components/RoomClosed";
 import { RoomCode } from "@/components/RoomCode";
 import { useToast } from "@/components/Toast";
 
@@ -42,7 +43,7 @@ function loadYouTubeApi() {
 
 export default function TvScreen() {
   const code = useParams<{ code: string }>().code.toUpperCase();
-  const { state, error } = useRoom(code);
+  const { state, error, closed } = useRoom(code);
   const token = useStored(hostKey(code));
   const [started, setStarted] = useState(false);
   const [ready, setReady] = useState(false);
@@ -50,6 +51,7 @@ export default function TvScreen() {
   const [paused, setPaused] = useState(false);
   const [qr, setQr] = useState("");
   const [flashId, setFlashId] = useState<string | null>(null);
+  const [confirmEnd, setConfirmEnd] = useState(false);
   const [toast, notify] = useToast("top-6 right-6 max-w-[34rem] text-3xl");
   const playerEl = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
@@ -128,6 +130,7 @@ export default function TvScreen() {
   if (!token)
     return <p className="p-8 text-2xl">Esta pantalla solo funciona en el navegador donde se creó la sala.</p>;
   // Con la sala ya cargada, un error de red no desmonta el reproductor: se avisa y se sigue reintentando
+  if (closed) return <RoomClosed tv />;
   if (error && !state) return <p role="alert" className="p-8 text-2xl text-flare">{error}</p>;
   if (!state) return <p role="status" className="p-16 text-4xl text-dim">Cargando la sala…</p>;
 
@@ -147,6 +150,12 @@ export default function TvScreen() {
       () => notify(`Quitada: ${q.title}`),
       (e: Error) => notify(`No se pudo quitar: ${e.message}`, true),
     );
+
+  const endRoom = () =>
+    api(`/api/rooms/${code}`, { method: "DELETE", token }).catch((e: Error) => {
+      setConfirmEnd(false);
+      notify(`No se pudo terminar la sala: ${e.message}`, true);
+    });
 
   const shown = queued.slice(0, expanded ? 4 : 3);
   // Jerarquía de cartel de festival: la siguiente canción en grande, las demás bajan de tamaño
@@ -217,6 +226,19 @@ export default function TvScreen() {
             </ol>
             {queued.length > shown.length && <p className="mt-2 text-3xl text-dim">y {queued.length - shown.length} más</p>}
           </div>
+
+          {/* Confirmación en dos pasos: terminar la sala no se puede deshacer */}
+          {confirmEnd ? (
+            <div role="group" aria-label="Confirmar fin de la sala" className="flex flex-wrap items-center gap-3 border border-flare p-3">
+              <p className="w-full text-2xl">¿Terminar la sala? Nadie podrá pedir más canciones.</p>
+              <button onClick={endRoom} className="rounded-sm bg-flare px-5 py-2 font-display text-2xl font-extrabold text-ink uppercase hover:brightness-110">Sí, terminar</button>
+              <button onClick={() => setConfirmEnd(false)} className="rounded-sm border border-rule px-5 py-2 text-2xl hover:border-paper">Cancelar</button>
+            </div>
+          ) : (
+            <button onClick={() => setConfirmEnd(true)} className="self-start rounded-sm border border-rule px-5 py-2 text-2xl text-dim hover:border-paper hover:text-paper">
+              Terminar sala
+            </button>
+          )}
         </div>
 
         {/* Talón de entrada: la línea perforada separa el programa de la invitación */}
