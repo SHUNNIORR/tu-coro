@@ -68,13 +68,21 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
       await api(`/api/rooms/${code}/songs`, { body: { url }, token: guest.token });
       setUrl("");
     } catch (err) {
-      setMsg((err as Error).message);
+      onApiError(err);
     }
     setBusy(false);
   }
 
+  // Token guardado que ya no vale (sala recreada, datos borrados): se olvida y se vuelve a pedir el nickname
+  function onApiError(err: unknown) {
+    if ((err as { status?: number }).status === 401) {
+      localStorage.removeItem(guestKey(code));
+      location.reload();
+    } else setMsg((err as Error).message);
+  }
+
   const remove = (id: string) =>
-    api(`/api/rooms/${code}/songs/${id}`, { method: "DELETE", token: guest.token }).catch((e: Error) => setMsg(e.message));
+    api(`/api/rooms/${code}/songs/${id}`, { method: "DELETE", token: guest.token }).catch(onApiError);
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 p-4 pb-10">
