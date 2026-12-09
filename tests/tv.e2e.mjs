@@ -132,6 +132,7 @@ await test("panel de los últimos 30 s: se expande cerca del final", async () =>
   // Rick Astley dura 3:33; saltamos a 25 s del final
   await ytCommand(tv, "seekTo", [188, true]);
   await waitFor(async () => /w-\[38rem\]/.test(await aside.getAttribute("class")), 8000, "panel expandido");
+  await aside.locator("ol li").first().getByText("Sigue").waitFor(); // señal de turno sobre quien va después
 });
 
 await test("al terminar el video, la TV pasa sola a la siguiente (orden de llegada)", async () => {

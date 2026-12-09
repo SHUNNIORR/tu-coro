@@ -134,7 +134,8 @@ export default function TvScreen() {
   if (error && !state) return <p role="alert" className="p-8 text-2xl text-flare">{error}</p>;
   if (!state) return <p role="status" className="p-16 text-4xl text-dim">Cargando la sala…</p>;
 
-  const expanded = !playing || (remaining !== null && remaining < PANEL_SECONDS);
+  const endingSoon = !!playing && remaining !== null && remaining < PANEL_SECONDS;
+  const expanded = !playing || endingSoon;
   // Mientras suena: barra angosta y vertical con toda la cola y los controles, para darle el foco al video
   const compact = !expanded;
 
@@ -268,6 +269,10 @@ export default function TvScreen() {
                   onAnimationEnd={() => setFlashId(null)}>
                   <span className="w-10 font-display text-3xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                   <div className="min-w-0 flex-1">
+                    {/* Misma señal de turno que el "¡Te toca!" del celular: avisa quién sube al terminar esta canción */}
+                    {i === 0 && endingSoon && (
+                      <span className="your-turn inline-block rounded-sm bg-flare px-3 font-display text-2xl font-extrabold text-ink uppercase">Sigue</span>
+                    )}
                     <p className={`truncate font-display font-extrabold uppercase ${billing[i] ?? "text-4xl"}`} style={{ color: q.color }}>{q.nickname}</p>
                     <p className="line-clamp-1 text-3xl leading-tight">{q.title}</p>
                   </div>
