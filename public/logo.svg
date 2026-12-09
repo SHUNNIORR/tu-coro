@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Talón: entrada de concierto con la C de cartel; la perforación cruza el centro exacto de la C -->
+  <mask id="talon">
+    <rect width="100" height="100" fill="#fff"/>
+    <circle cx="4" cy="50" r="9" fill="#000"/>
+    <circle cx="96" cy="50" r="9" fill="#000"/>
+    <line x1="14" y1="50" x2="86" y2="50" stroke="#000" stroke-width="3.5" stroke-dasharray="5.5 4" stroke-dashoffset="-1"/>
+  </mask>
+  <g mask="url(#talon)">
+    <rect x="4" y="4" width="92" height="92" rx="5" fill="#ff5b1f"/>
+    <path d="M63 37V34a13 13 0 0 0-26 0v32a13 13 0 0 0 26 0v-3" fill="none" stroke="#12110f" stroke-width="15"/>
+  </g>
+</svg>

@@ -8,6 +8,7 @@ const text = Barlow({ variable: "--font-barlow", subsets: ["latin"], weight: ["4
 
 export const metadata: Metadata = {
   title: "Tu Coro",
+  icons: { icon: "/logo.svg" },
   description: "Tu Coro: salas de karaoke con amigos: encola canciones de YouTube desde el celular",
 };
 
