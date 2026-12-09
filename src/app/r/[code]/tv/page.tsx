@@ -204,14 +204,17 @@ export default function TvScreen() {
             <span className="border-b border-rule pb-2 text-2xl text-dim">Siguientes</span>
             {queued.length === 0 && <span className="text-2xl text-dim">La cola está vacía</span>}
             <ol>
-              {queued.slice(0, 3).map((q, i) => (
-                <li key={q.id} className="flex items-baseline gap-2 border-b border-rule py-1">
-                  <span className="w-8 font-display text-2xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="truncate font-display text-3xl font-extrabold uppercase" style={{ color: q.color }}>{q.nickname}</span>
+              {queued.slice(0, 5).map((q, i) => (
+                <li key={q.id} className="flex items-baseline gap-2 border-b border-rule py-2">
+                  <span className="w-8 shrink-0 font-display text-2xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-display text-3xl font-extrabold uppercase" style={{ color: q.color }}>{q.nickname}</span>
+                    <span className="block truncate text-xl">{q.title}</span>
+                  </span>
                 </li>
               ))}
             </ol>
-            {queued.length > 3 && <span className="text-2xl text-dim">y {queued.length - 3} más</span>}
+            {queued.length > 5 && <span className="text-2xl text-dim">y {queued.length - 5} más</span>}
             <span className="text-xl text-dim underline underline-offset-4">Toca para ver controles</span>
           </button>
         ) : (
