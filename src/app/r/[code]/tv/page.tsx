@@ -3,6 +3,7 @@ import { useParams } from "next/navigation";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import { api, hostKey, movedPosition, useRoom, useStored } from "@/lib/client";
+import { RoomCode } from "@/components/RoomCode";
 
 // Tipos mínimos de la YouTube IFrame API (https://developers.google.com/youtube/iframe_api_reference)
 type YTPlayer = {
@@ -112,8 +113,8 @@ export default function TvScreen() {
 
   if (token === undefined) return null;
   if (!token)
-    return <p className="p-8 text-xl">Esta pantalla solo funciona en el navegador donde se creó la sala.</p>;
-  if (error) return <p role="alert" className="p-8 text-xl text-red-400">{error}</p>;
+    return <p className="p-8 text-2xl">Esta pantalla solo funciona en el navegador donde se creó la sala.</p>;
+  if (error) return <p role="alert" className="p-8 text-2xl text-flare">{error}</p>;
 
   const expanded = !playing || (remaining !== null && remaining < PANEL_SECONDS);
 
@@ -123,66 +124,80 @@ export default function TvScreen() {
   };
   const remove = (id: string) => api(`/api/rooms/${code}/songs/${id}`, { method: "DELETE", token });
 
+  const shown = queued.slice(0, expanded ? 5 : 3);
+  // Jerarquía de cartel de festival: la siguiente canción en grande, las demás bajan de tamaño
+  const billing = ["text-3xl", "text-2xl", "text-xl", "text-xl", "text-xl"];
+
   return (
     <main className="flex h-screen w-full overflow-hidden">
       {/* El reproductor no se tapa ni se recorta (políticas de YouTube): el panel va al lado */}
       <section className="relative flex-1 bg-black">
         <div ref={playerEl} className="h-full w-full" />
         {!started && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-6">
-            <h1 className="text-4xl font-bold">{state?.room.name ?? "Karaoke"}</h1>
-            <button onClick={start} className="rounded-2xl bg-pink-600 px-10 py-5 text-2xl font-bold">
+          <div className="absolute inset-0 flex flex-col items-start justify-center gap-8 bg-ink p-16">
+            <p className="text-2xl text-dim">Esta noche en</p>
+            <h1 className="max-w-4xl font-display text-9xl leading-[0.85] font-black uppercase">{state?.room.name ?? "Karaoke"}</h1>
+            <button onClick={start} className="rounded-sm bg-flare px-10 py-5 font-display text-4xl font-black text-ink uppercase hover:brightness-110 active:brightness-90">
               Empezar karaoke
             </button>
-            <p className="text-neutral-400">Activa el sonido y la pantalla completa</p>
+            <p className="text-xl text-dim">Activa el sonido y la pantalla completa</p>
           </div>
         )}
         {started && !playing && (
-          <p className="absolute inset-x-0 top-1/2 text-center text-3xl text-neutral-400">Esperando canciones…</p>
+          <div className="absolute inset-0 flex flex-col items-start justify-center gap-4 p-16">
+            <p className="font-display text-8xl leading-none font-black uppercase">Escenario libre</p>
+            <p className="text-3xl text-dim">Escanea el código y pide la primera canción</p>
+          </div>
         )}
       </section>
 
-      <aside className={`flex flex-col gap-4 overflow-y-auto bg-neutral-900 p-5 transition-all duration-500 ${expanded ? "w-[32rem]" : "w-80"}`}>
-        {playing && (
-          <div>
-            <p className="text-sm text-pink-400">Ahora canta</p>
-            <p className="text-2xl font-bold" style={{ color: playing.color }}>{playing.nickname}</p>
-            <p className="line-clamp-2 text-neutral-300">{playing.title}</p>
-            {started && (
-              <div className="mt-2 flex gap-2">
-                <button onClick={() => (paused ? player.current?.playVideo() : player.current?.pauseVideo())}
-                  className="rounded bg-neutral-800 px-3 py-1">{paused ? "Reanudar" : "Pausar"}</button>
-                <button onClick={() => advance(playing.id, "skipped")} className="rounded bg-neutral-800 px-3 py-1">Saltar</button>
-              </div>
-            )}
-          </div>
-        )}
-
-        <div>
-          <p className="mb-2 text-sm text-neutral-400">Siguientes</p>
-          {queued.length === 0 && <p className="text-neutral-500">La cola está vacía</p>}
-          <ol className="flex flex-col gap-2">
-            {queued.slice(0, expanded ? 5 : 3).map((q, i) => (
-              <li key={q.id} className="flex items-center gap-2 rounded bg-neutral-800 p-2">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold" style={{ color: q.color }}>{q.nickname}</p>
-                  <p className="truncate text-sm text-neutral-300">{q.title}</p>
+      <aside className={`flex flex-col gap-6 overflow-y-auto border-l border-rule bg-stage transition-[width] duration-500 ${expanded ? "w-[34rem]" : "w-[26rem]"}`}>
+        <div className="flex flex-col gap-6 p-6 pb-0">
+          {playing ? (
+            <div>
+              <p className="text-xl text-dim">Ahora canta</p>
+              <p key={playing.id} className="telop font-display text-7xl leading-[0.9] font-black break-words uppercase"
+                style={{ "--c": playing.color } as React.CSSProperties}>{playing.nickname}</p>
+              <p className="mt-2 line-clamp-2 text-xl">{playing.title}</p>
+              {started && (
+                <div className="mt-3 flex gap-2">
+                  <button onClick={() => (paused ? player.current?.playVideo() : player.current?.pauseVideo())}
+                    className="rounded-sm border border-rule px-4 py-2 text-lg hover:border-paper">{paused ? "Reanudar" : "Pausar"}</button>
+                  <button onClick={() => advance(playing.id, "skipped")} className="rounded-sm border border-rule px-4 py-2 text-lg hover:border-paper">Saltar</button>
                 </div>
-                <button onClick={() => move(i, -1)} disabled={i === 0} aria-label="Subir" className="px-1 disabled:opacity-20">▲</button>
-                <button onClick={() => move(i, 1)} disabled={i === queued.length - 1} aria-label="Bajar" className="px-1 disabled:opacity-20">▼</button>
-                <button onClick={() => remove(q.id)} aria-label={`Quitar ${q.title}`} className="px-1 text-neutral-400">✕</button>
-              </li>
-            ))}
-          </ol>
-          {queued.length > (expanded ? 5 : 3) && <p className="mt-1 text-sm text-neutral-500">y {queued.length - (expanded ? 5 : 3)} más</p>}
+              )}
+            </div>
+          ) : (
+            <p className="font-display text-4xl font-extrabold uppercase">Nadie en el escenario</p>
+          )}
+
+          <div>
+            <p className="border-b border-rule pb-2 text-xl text-dim">Siguientes</p>
+            {queued.length === 0 && <p className="py-3 text-xl text-dim">La cola está vacía</p>}
+            <ol>
+              {shown.map((q, i) => (
+                <li key={q.id} className="flex items-center gap-2 border-b border-rule py-2">
+                  <span className="w-8 font-display text-2xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className={`truncate font-display font-extrabold uppercase ${billing[i]}`} style={{ color: q.color }}>{q.nickname}</p>
+                    <p className="line-clamp-2 text-lg leading-snug">{q.title}</p>
+                  </div>
+                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Subir ${q.title}`} className="rounded-sm p-2 text-dim hover:text-paper disabled:opacity-20">▲</button>
+                  <button onClick={() => move(i, 1)} disabled={i === queued.length - 1} aria-label={`Bajar ${q.title}`} className="rounded-sm p-2 text-dim hover:text-paper disabled:opacity-20">▼</button>
+                  <button onClick={() => remove(q.id)} aria-label={`Quitar ${q.title}`} className="rounded-sm p-2 text-dim hover:text-paper">✕</button>
+                </li>
+              ))}
+            </ol>
+            {queued.length > shown.length && <p className="mt-2 text-lg text-dim">y {queued.length - shown.length} más</p>}
+          </div>
         </div>
 
-        <div className="mt-auto flex flex-col items-center gap-2">
-          {qr && <img src={qr} alt={`QR para unirse a la sala ${code}`} className={`rounded bg-white ${expanded ? "w-72" : "w-36"}`} />}
-          <p className="text-center text-neutral-300">
-            Únete en <span className="font-semibold">{joinUrl.replace(/^https?:\/\//, "")}</span>
-          </p>
-          <p className="font-mono text-3xl tracking-[0.3em]">{code}</p>
+        {/* Talón de entrada: la línea perforada separa el programa de la invitación */}
+        <div className="mt-auto flex flex-col items-center gap-3 border-t-2 border-dashed border-rule bg-ink p-6">
+          <p className="font-display text-3xl font-black uppercase">Súbete al cartel</p>
+          {qr && <img src={qr} alt={`QR para unirse a la sala ${code}`} width={512} height={512} className={`rounded-sm bg-white ${expanded ? "w-64" : "w-36"}`} />}
+          <p className="text-center text-lg">o entra a <span className="font-semibold">{joinUrl.replace(/^https?:\/\//, "")}</span></p>
+          <RoomCode code={code} size={expanded ? "xl" : "md"} />
         </div>
       </aside>
     </main>

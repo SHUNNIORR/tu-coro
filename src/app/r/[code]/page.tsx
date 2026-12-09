@@ -2,6 +2,7 @@
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api, guestKey, useRoom, useStored, type Guest } from "@/lib/client";
+import { RoomCode } from "@/components/RoomCode";
 
 export default function GuestRoom() {
   const code = useParams<{ code: string }>().code.toUpperCase();
@@ -30,15 +31,18 @@ function Join({ code, onJoin }: { code: string; onJoin: (g: Guest) => void }) {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 p-6">
-      <p className="text-neutral-400">Sala <span className="font-mono tracking-widest">{code}</span></p>
-      <h1 className="text-3xl font-bold">¿Cómo te llamamos?</h1>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 p-6">
+      <div className="flex items-center gap-3 text-dim">Sala <RoomCode code={code} /></div>
+      <h1 className="font-display text-6xl leading-[0.9] font-black uppercase">¿Cómo te anunciamos?</h1>
       <form onSubmit={join} className="flex flex-col gap-3">
-        <input autoFocus required value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={24}
-          aria-label="Nickname" className="rounded-lg bg-neutral-800 px-4 py-3 text-lg" placeholder="Tu nickname" />
-        <button className="rounded-lg bg-pink-600 px-4 py-3 font-semibold">Entrar a la sala</button>
+        <label htmlFor="nickname" className="font-semibold">Tu nombre en el cartel</label>
+        <input id="nickname" autoFocus required value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={24}
+          className="rounded-sm border border-rule bg-stage px-4 py-3 text-lg placeholder:text-dim" placeholder="Ana, Beto, La Voz…" />
+        <button className="rounded-sm bg-flare px-4 py-4 font-display text-2xl font-extrabold text-ink uppercase hover:brightness-110 active:brightness-90">
+          Entrar a la sala
+        </button>
       </form>
-      {error && <p role="alert" className="text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-flare">{error}</p>}
     </main>
   );
 }
@@ -49,8 +53,8 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  if (error) return <p role="alert" className="p-6 text-red-400">{error}</p>;
-  if (!state) return <p className="p-6 text-neutral-400">Cargando…</p>;
+  if (error) return <p role="alert" className="p-6 text-lg text-flare">{error}</p>;
+  if (!state) return <p role="status" className="p-6 text-dim">Cargando la sala…</p>;
 
   const playing = state.queue.find((q) => q.status === "playing");
   const queued = state.queue.filter((q) => q.status === "queued");
@@ -73,62 +77,68 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
     api(`/api/rooms/${code}/songs/${id}`, { method: "DELETE", token: guest.token }).catch((e: Error) => setMsg(e.message));
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 p-4">
-      <header className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-neutral-400">{state.room.name ?? "Sala"} · <span className="font-mono">{code}</span></p>
-          <p className="font-semibold">Hola, {guest.nickname}</p>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 p-4 pb-10">
+      <header className="flex items-start justify-between gap-3 border-b border-dashed border-rule pb-4">
+        <div className="min-w-0">
+          <p className="truncate text-dim">{state.room.name ?? "Sala"} · <span className="font-display font-bold tracking-widest text-paper">{code}</span></p>
+          <p className="truncate font-display text-3xl font-extrabold uppercase">Hola, {guest.nickname}</p>
         </div>
         <button onClick={() => navigator.share?.({ title: "Karaoke", url: location.href })}
-          className="rounded-lg bg-neutral-800 px-3 py-2 text-sm">Compartir</button>
+          className="shrink-0 rounded-sm border border-rule px-3 py-2 hover:border-paper">Compartir</button>
       </header>
 
-      <section aria-live="polite" className="rounded-xl bg-neutral-900 p-4">
-        <p className="text-sm text-pink-400">Sonando en estos momentos...</p>
+      <section aria-live="polite">
+        <h2 className="text-dim">Sonando en estos momentos...</h2>
         {playing ? (
           <div className="mt-2 flex gap-3">
-            {playing.thumbnail && <img src={playing.thumbnail} alt="" className="h-16 w-28 rounded object-cover" />}
+            {playing.thumbnail && <img src={playing.thumbnail} alt="" width={112} height={64} className="h-16 w-28 shrink-0 rounded-sm object-cover" />}
             <div className="min-w-0">
-              <p className="line-clamp-2 font-semibold">{playing.title}</p>
-              <p className="text-sm" style={{ color: playing.color }}>{playing.nickname}</p>
+              <p className="truncate font-display text-4xl leading-none font-black uppercase" style={{ color: playing.color }}>{playing.nickname}</p>
+              <p className="mt-1 line-clamp-2">{playing.title}</p>
             </div>
           </div>
         ) : (
-          <p className="mt-2 text-neutral-400">Nada todavía. ¡Agrega la primera!</p>
+          <p className="mt-2 font-display text-3xl font-extrabold uppercase">Escenario libre. Pide la primera.</p>
         )}
       </section>
 
       {myNext >= 0 && (
-        <p className="rounded-lg bg-pink-950 p-3 text-center">
+        <p className="rounded-sm bg-flare p-3 text-center font-display text-2xl font-extrabold text-ink uppercase">
           {myNext === 0 ? "¡Te toca en la siguiente!" : `Te toca en ${myNext + 1}`}
         </p>
       )}
 
       <form onSubmit={add} className="flex flex-col gap-2">
-        <label htmlFor="url" className="text-sm text-neutral-400">Agregar canción (pega el link de YouTube)</label>
+        <label htmlFor="url" className="font-semibold">Pide una canción <span className="font-normal text-dim">(pega el link de YouTube)</span></label>
         <div className="flex gap-2">
           <input id="url" type="url" required value={url} onChange={(e) => setUrl(e.target.value)}
-            className="min-w-0 flex-1 rounded-lg bg-neutral-800 px-3 py-3" placeholder="https://youtu.be/…" />
-          <button disabled={busy} className="rounded-lg bg-pink-600 px-4 font-semibold disabled:opacity-50">Agregar</button>
+            className="min-w-0 flex-1 rounded-sm border border-rule bg-stage px-3 py-3 placeholder:text-dim" placeholder="https://youtu.be/…" />
+          <button disabled={busy} className="rounded-sm bg-flare px-4 font-semibold text-ink hover:brightness-110 active:brightness-90 disabled:opacity-50">
+            {busy ? "Agregando…" : "Agregar"}
+          </button>
         </div>
-        {msg && <p role="alert" className="text-sm text-red-400">{msg}</p>}
+        {msg && <p role="alert" className="text-flare">{msg}</p>}
       </form>
 
       <section>
-        <h2 className="mb-2 font-semibold">En cola ({queued.length})</h2>
-        <ol className="flex flex-col gap-2">
+        <h2 className="mb-1 flex items-baseline justify-between border-b border-rule pb-2">
+          <span className="font-display text-2xl font-extrabold uppercase">En cola</span>
+          <span className="text-dim">{queued.length} {queued.length === 1 ? "canción" : "canciones"}</span>
+        </h2>
+        {queued.length === 0 && <p className="py-3 text-dim">Nadie en espera.</p>}
+        <ol>
           {queued.map((q, i) => {
             const mine = q.participant_id === guest.id;
             return (
-              <li key={q.id} className={`flex items-center gap-3 rounded-lg p-2 ${mine ? "bg-pink-950/60" : "bg-neutral-900"}`}>
-                <span className="w-5 text-right text-neutral-500">{i + 1}</span>
+              <li key={q.id} className={`flex items-center gap-3 border-b border-rule py-3 ${mine ? "bg-stage" : ""}`}>
+                <span className="w-8 text-right font-display text-2xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                 <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-xl font-bold uppercase" style={{ color: q.color }}>{q.nickname}{mine && " (tú)"}</p>
                   <p className="truncate">{q.title}</p>
-                  <p className="text-sm" style={{ color: q.color }}>{q.nickname}</p>
                 </div>
                 {mine && (
                   <button onClick={() => remove(q.id)} aria-label={`Quitar ${q.title}`}
-                    className="rounded px-2 py-1 text-sm text-neutral-400 hover:bg-neutral-800">Quitar</button>
+                    className="rounded-sm px-3 py-2 text-dim hover:bg-ink hover:text-paper">Quitar</button>
                 )}
               </li>
             );

@@ -23,29 +23,39 @@ export default function Home() {
     }
   }
 
+  const field = "rounded-sm border border-rule bg-stage px-4 py-3 text-lg placeholder:text-dim";
+
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-10 p-6">
-      <h1 className="text-4xl font-bold">🎤 Karaoke</h1>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-12 p-6">
+      <header>
+        <p className="text-dim">Esta noche canta</p>
+        <h1 className="font-display text-8xl leading-[0.85] font-black uppercase">
+          tu
+          <br />
+          gente
+        </h1>
+        <p className="mt-4 text-lg">Una pantalla pone los videos. Cada quien pide su canción desde el celular.</p>
+      </header>
 
       <form onSubmit={createRoom} className="flex flex-col gap-3">
-        <label className="text-sm text-neutral-400" htmlFor="name">Nombre de la sala (opcional)</label>
-        <input id="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60}
-          className="rounded-lg bg-neutral-800 px-4 py-3" placeholder="Cumple de Ana" />
-        <button disabled={busy} className="rounded-lg bg-pink-600 px-4 py-3 font-semibold disabled:opacity-50">
-          Crear sala
+        <label className="font-semibold" htmlFor="name">Nombre de la sala <span className="font-normal text-dim">(opcional)</span></label>
+        <input id="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className={field} placeholder="Cumple de Ana" />
+        <button disabled={busy} className="rounded-sm bg-flare px-4 py-4 font-display text-2xl font-extrabold text-ink uppercase hover:brightness-110 active:brightness-90 disabled:opacity-50">
+          {busy ? "Creando…" : "Crear sala"}
         </button>
-        <p className="text-sm text-neutral-500">Ábrela en la TV o laptop que va a reproducir los videos.</p>
+        <p className="text-dim">Créala en la TV o laptop que va a reproducir los videos.</p>
       </form>
 
-      <form onSubmit={(e) => (e.preventDefault(), code.length === 6 && router.push(`/r/${code}`))} className="flex flex-col gap-3">
-        <label className="text-sm text-neutral-400" htmlFor="code">¿Ya tienes un código?</label>
+      <form onSubmit={(e) => (e.preventDefault(), code.length === 6 && router.push(`/r/${code}`))}
+        className="flex flex-col gap-3 border-t border-dashed border-rule pt-8">
+        <label className="font-semibold" htmlFor="code">¿Te pasaron un código?</label>
         <div className="flex gap-2">
           <input id="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))}
-            maxLength={6} className="flex-1 rounded-lg bg-neutral-800 px-4 py-3 tracking-widest uppercase" placeholder="ABCDEF" />
-          <button className="rounded-lg bg-neutral-700 px-4 py-3 font-semibold">Entrar</button>
+            maxLength={6} autoComplete="off" className={`${field} min-w-0 flex-1 font-display text-2xl font-extrabold tracking-[0.3em] uppercase`} placeholder="ABCDEF" />
+          <button className="rounded-sm border border-paper px-5 font-semibold hover:bg-paper hover:text-ink">Entrar</button>
         </div>
       </form>
-      {error && <p role="alert" className="text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-flare">{error}</p>}
     </main>
   );
 }

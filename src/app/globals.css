@@ -1,5 +1,47 @@
 @import "tailwindcss";
 
+/* Dirección "Cartel": cartel de concierto + talón de entrada, pensado para una sala con poca luz */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-barlow);
+  --font-display: var(--font-big-shoulders);
+  --color-ink: #12110f;
+  --color-stage: #1e1c19;
+  --color-rule: #3a3631;
+  --color-paper: #efe9dc;
+  --color-dim: #a39c8e;
+  --color-flare: #ff5b1f;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-flare);
+  outline-offset: 2px;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+/* Telop: el nombre se rellena de izquierda a derecha como una línea de letra de karaoke */
+.telop {
+  color: transparent;
+  -webkit-text-stroke: 2px var(--c);
+  background: linear-gradient(90deg, var(--c) 50%, transparent 50%) 100% 0 / 200% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: telop 1.4s ease-out 0.2s forwards;
+}
+@keyframes telop {
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .telop {
+    animation: none;
+    background-position: 0 0;
+  }
+  * {
+    transition-duration: 0s !important;
+  }
 }

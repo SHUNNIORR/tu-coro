@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import { Barlow, Big_Shoulders } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+// Big Shoulders: letra de cartel/lineup, condensada para nombres largos y legible a 4 m. Barlow: grotesca de señalética para el texto.
+const display = Big_Shoulders({ variable: "--font-big-shoulders", subsets: ["latin"], axes: ["opsz"] });
+const text = Barlow({ variable: "--font-barlow", subsets: ["latin"], weight: ["400", "600"] });
 
 export const metadata: Metadata = {
   title: "Karaoke",
@@ -11,8 +13,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${geistSans.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-neutral-950 text-neutral-100 font-sans">{children}</body>
+    <html lang="es" className={`${display.variable} ${text.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col bg-ink font-sans text-paper">{children}</body>
     </html>
   );
 }
