@@ -129,7 +129,7 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
       </section>
 
       {myNext >= 0 && (
-        <p className="rounded-sm border-t-2 border-dashed border-ink bg-flare p-3 text-center font-display text-2xl font-extrabold text-ink uppercase">
+        <p className={`rounded-sm border-t-2 border-dashed border-ink bg-flare p-3 text-center font-display text-2xl font-extrabold text-ink uppercase ${myNext === 0 ? "your-turn" : ""}`}>
           {myNext === 0 ? "¡Te toca en la siguiente!" : `Te toca en ${myNext + 1}`}
         </p>
       )}
