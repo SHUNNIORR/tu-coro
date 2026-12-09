@@ -77,8 +77,8 @@ await test("otra persona que abre /tv sin ser host no controla nada", async () =
 await tv.getByRole("button", { name: "Empezar karaoke" }).click();
 
 await test("cola vacía: la TV espera y el panel lateral está expandido", async () => {
-  await tv.getByText("Esperando canciones…").waitFor();
-  assert.match(await aside.getAttribute("class"), /w-\[32rem\]/);
+  await tv.getByText("Escenario libre", { exact: true }).waitFor();
+  assert.match(await aside.getAttribute("class"), /w-\[38rem\]/);
 });
 
 // ---------- Invitado desde el "celular" ----------
@@ -87,14 +87,14 @@ const phone = await phoneCtx.newPage();
 await phone.goto(`${BASE}/r/${code.toLowerCase()}`); // el código escrito en minúsculas también sirve
 
 await test("invitado se une solo con nickname y ve el estado vacío", async () => {
-  await phone.getByLabel("Nickname").fill("Ana");
+  await phone.getByLabel("Tu nombre en el cartel").fill("Ana");
   await phone.getByRole("button", { name: "Entrar a la sala" }).click();
   await phone.getByText("Hola, Ana").waitFor();
-  await phone.getByText("Nada todavía").waitFor();
+  await phone.getByText(/Escenario libre/).waitFor();
 });
 
 await test("al agregar con la cola vacía, la TV arranca sola esa canción", async () => {
-  await phone.getByLabel(/Agregar canción/).fill(VIDEO_A);
+  await phone.getByLabel(/Pide una canción/).fill(VIDEO_A);
   await phone.getByRole("button", { name: "Agregar" }).click();
   const playing = await waitFor(() => playingOf(code), 15000, "que suene la canción");
   assert.equal(playing.youtube_id, "dQw4w9WgXcQ");
@@ -104,11 +104,11 @@ await test("al agregar con la cola vacía, la TV arranca sola esa canción", asy
 });
 
 await test("el video realmente se reproduce (el panel se achica al conocer la duración)", async () => {
-  await waitFor(async () => /\bw-80\b/.test(await aside.getAttribute("class")), 20000, "duración del video");
+  await waitFor(async () => /w-\[32rem\]/.test(await aside.getAttribute("class")), 20000, "duración del video");
 });
 
 await test("un video con embed bloqueado también se rechaza desde el celular", async () => {
-  await phone.getByLabel(/Agregar canción/).fill("https://youtu.be/KsYPqZZWF7o?si=x");
+  await phone.getByLabel(/Pide una canción/).fill("https://youtu.be/KsYPqZZWF7o?si=x");
   await phone.getByRole("button", { name: "Agregar" }).click();
   await phone.getByText(/no permite reproducirse fuera de YouTube/).waitFor();
 });
@@ -116,7 +116,7 @@ await test("un video con embed bloqueado también se rechaza desde el celular", 
 await test("'te toca en' y la cola se actualizan en vivo en TV y celular", async () => {
   const juan = await api(`/api/rooms/${code}/join`, { body: { nickname: "Juan" } });
   await api(`/api/rooms/${code}/songs`, { body: { url: VIDEO_B }, token: juan.token });
-  await phone.getByLabel(/Agregar canción/).fill(VIDEO_C);
+  await phone.getByLabel(/Pide una canción/).fill(VIDEO_C);
   await phone.getByRole("button", { name: "Agregar" }).click();
   await phone.getByText("Te toca en 2").waitFor();
   await aside.getByText("Juan").waitFor();
@@ -126,7 +126,7 @@ await test("'te toca en' y la cola se actualizan en vivo en TV y celular", async
 await test("panel de los últimos 30 s: se expande cerca del final", async () => {
   // Rick Astley dura 3:33; saltamos a 25 s del final
   await ytCommand(tv, "seekTo", [188, true]);
-  await waitFor(async () => /w-\[32rem\]/.test(await aside.getAttribute("class")), 8000, "panel expandido");
+  await waitFor(async () => /w-\[38rem\]/.test(await aside.getAttribute("class")), 8000, "panel expandido");
 });
 
 await test("al terminar el video, la TV pasa sola a la siguiente (orden de llegada)", async () => {
@@ -156,7 +156,7 @@ await test("un video que falla al reproducirse se marca como error y se salta so
 await test("el host reordena desde la TV", async () => {
   const juan2 = await api(`/api/rooms/${code}/join`, { body: { nickname: "Carla" } });
   await api(`/api/rooms/${code}/songs`, { body: { url: VIDEO_A }, token: juan2.token });
-  await phone.getByLabel(/Agregar canción/).fill(VIDEO_B);
+  await phone.getByLabel(/Pide una canción/).fill(VIDEO_B);
   await phone.getByRole("button", { name: "Agregar" }).click();
   await aside.locator("ol li").nth(1).getByText("Ana").waitFor();
   await aside.locator("ol li").nth(1).getByRole("button", { name: "Subir" }).click();
@@ -174,16 +174,16 @@ await test("si el host cierra y vuelve a abrir la TV, retoma la canción que son
   await tv.reload();
   await tv.getByRole("button", { name: "Empezar karaoke" }).click();
   await aside.getByText("Ahora canta").waitFor();
-  await waitFor(async () => /\bw-80\b/.test(await aside.getAttribute("class")), 20000, "que cargue el video");
+  await waitFor(async () => /w-\[32rem\]/.test(await aside.getAttribute("class")), 20000, "que cargue el video");
   assert.equal((await playingOf(code)).id, before.id);
 });
 
 await test("token de invitado inválido: vuelve a pedir nickname en vez de quedarse trabado", async () => {
   await phone.evaluate((c) => localStorage.setItem(`karaoke:guest:${c}`, JSON.stringify({ id: "x", token: "viejo", nickname: "Fantasma" })), code);
   await phone.reload();
-  await phone.getByLabel(/Agregar canción/).fill(VIDEO_A);
+  await phone.getByLabel(/Pide una canción/).fill(VIDEO_A);
   await phone.getByRole("button", { name: "Agregar" }).click();
-  await phone.getByLabel("Nickname").waitFor();
+  await phone.getByLabel("Tu nombre en el cartel").waitFor();
 });
 
 if (process.env.RESTART_CMD) {

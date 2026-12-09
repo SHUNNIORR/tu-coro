@@ -145,7 +145,7 @@ export default function TvScreen() {
           </div>
         )}
         {started && !playing && (
-          <div className="absolute inset-0 flex flex-col items-start justify-center gap-4 p-16">
+          <div className="absolute inset-0 flex flex-col items-start justify-center gap-4 bg-ink p-16">
             <p className="font-display text-8xl leading-none font-black uppercase">Escenario libre</p>
             <p className="text-3xl text-dim">Escanea el código y pide la primera canción</p>
           </div>
