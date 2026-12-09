@@ -43,6 +43,7 @@ export default function Home() {
         <button disabled={busy} className="rounded-sm bg-flare px-4 py-4 font-display text-2xl font-extrabold text-ink uppercase hover:brightness-110 active:brightness-90 disabled:opacity-50">
           {busy ? "Creando…" : "Crear sala"}
         </button>
+        {error && <p role="alert" className="text-flare">{error}</p>}
         <p className="text-dim">Créala en la TV o laptop que va a reproducir los videos.</p>
       </form>
 
@@ -52,10 +53,9 @@ export default function Home() {
         <div className="flex gap-2">
           <input id="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))}
             maxLength={6} autoComplete="off" className={`${field} min-w-0 flex-1 font-display text-2xl font-extrabold tracking-[0.3em] uppercase`} placeholder="ABCDEF" />
-          <button className="rounded-sm border border-paper px-5 font-semibold hover:bg-paper hover:text-ink">Entrar</button>
+          <button disabled={code.length !== 6} className="rounded-sm border border-paper px-5 font-semibold enabled:hover:bg-paper enabled:hover:text-ink disabled:opacity-50">Entrar</button>
         </div>
       </form>
-      {error && <p role="alert" className="text-flare">{error}</p>}
     </main>
   );
 }

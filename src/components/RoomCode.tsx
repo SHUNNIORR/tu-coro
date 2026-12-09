@@ -4,7 +4,7 @@ export function RoomCode({ code, size = "md" }: { code: string; size?: "md" | "x
   return (
     <span aria-label={`Código de sala ${code.split("").join(" ")}`} className="inline-flex gap-1">
       {code.split("").map((ch, i) => (
-        <span key={i} aria-hidden className={`${cell} grid place-items-center rounded-sm border border-rule bg-ink font-display font-extrabold`}>
+        <span key={i} aria-hidden className={`${cell} grid place-items-center rounded-sm border border-rule bg-ink font-display text-paper font-extrabold`}>
           {ch}
         </span>
       ))}

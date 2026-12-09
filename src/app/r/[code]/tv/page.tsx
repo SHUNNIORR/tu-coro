@@ -115,6 +115,7 @@ export default function TvScreen() {
   if (!token)
     return <p className="p-8 text-2xl">Esta pantalla solo funciona en el navegador donde se creó la sala.</p>;
   if (error) return <p role="alert" className="p-8 text-2xl text-flare">{error}</p>;
+  if (!state) return <p role="status" className="p-16 text-4xl text-dim">Cargando la sala…</p>;
 
   const expanded = !playing || (remaining !== null && remaining < PANEL_SECONDS);
 
@@ -124,9 +125,9 @@ export default function TvScreen() {
   };
   const remove = (id: string) => api(`/api/rooms/${code}/songs/${id}`, { method: "DELETE", token });
 
-  const shown = queued.slice(0, expanded ? 5 : 3);
+  const shown = queued.slice(0, expanded ? 4 : 3);
   // Jerarquía de cartel de festival: la siguiente canción en grande, las demás bajan de tamaño
-  const billing = ["text-3xl", "text-2xl", "text-xl", "text-xl", "text-xl"];
+  const billing = ["text-6xl", "text-5xl", "text-4xl", "text-4xl", "text-4xl"];
 
   return (
     <main className="flex h-screen w-full overflow-hidden">
@@ -151,19 +152,19 @@ export default function TvScreen() {
         )}
       </section>
 
-      <aside className={`flex flex-col gap-6 overflow-y-auto border-l border-rule bg-stage transition-[width] duration-500 ${expanded ? "w-[34rem]" : "w-[26rem]"}`}>
+      <aside className={`flex flex-col gap-6 overflow-y-auto border-l border-rule bg-stage transition-[width] duration-500 ${expanded ? "w-[38rem]" : "w-[32rem]"}`}>
         <div className="flex flex-col gap-6 p-6 pb-0">
           {playing ? (
             <div>
-              <p className="text-xl text-dim">Ahora canta</p>
+              <p className="text-3xl text-dim">Ahora canta</p>
               <p key={playing.id} className="telop font-display text-7xl leading-[0.9] font-black break-words uppercase"
                 style={{ "--c": playing.color } as React.CSSProperties}>{playing.nickname}</p>
-              <p className="mt-2 line-clamp-2 text-xl">{playing.title}</p>
+              <p className="mt-2 line-clamp-2 text-3xl leading-tight">{playing.title}</p>
               {started && (
                 <div className="mt-3 flex gap-2">
                   <button onClick={() => (paused ? player.current?.playVideo() : player.current?.pauseVideo())}
-                    className="rounded-sm border border-rule px-4 py-2 text-lg hover:border-paper">{paused ? "Reanudar" : "Pausar"}</button>
-                  <button onClick={() => advance(playing.id, "skipped")} className="rounded-sm border border-rule px-4 py-2 text-lg hover:border-paper">Saltar</button>
+                    className="rounded-sm border border-rule px-5 py-2 text-2xl hover:border-paper">{paused ? "Reanudar" : "Pausar"}</button>
+                  <button onClick={() => advance(playing.id, "skipped")} className="rounded-sm border border-rule px-5 py-2 text-2xl hover:border-paper">Saltar</button>
                 </div>
               )}
             </div>
@@ -172,32 +173,32 @@ export default function TvScreen() {
           )}
 
           <div>
-            <p className="border-b border-rule pb-2 text-xl text-dim">Siguientes</p>
-            {queued.length === 0 && <p className="py-3 text-xl text-dim">La cola está vacía</p>}
+            <p className="border-b border-rule pb-2 text-3xl text-dim">Siguientes</p>
+            {queued.length === 0 && <p className="py-3 text-3xl text-dim">La cola está vacía</p>}
             <ol>
               {shown.map((q, i) => (
                 <li key={q.id} className="flex items-center gap-2 border-b border-rule py-2">
-                  <span className="w-8 font-display text-2xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="w-10 font-display text-3xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                   <div className="min-w-0 flex-1">
                     <p className={`truncate font-display font-extrabold uppercase ${billing[i]}`} style={{ color: q.color }}>{q.nickname}</p>
-                    <p className="line-clamp-2 text-lg leading-snug">{q.title}</p>
+                    <p className="line-clamp-1 text-3xl leading-tight">{q.title}</p>
                   </div>
-                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Subir ${q.title}`} className="rounded-sm p-2 text-dim hover:text-paper disabled:opacity-20">▲</button>
-                  <button onClick={() => move(i, 1)} disabled={i === queued.length - 1} aria-label={`Bajar ${q.title}`} className="rounded-sm p-2 text-dim hover:text-paper disabled:opacity-20">▼</button>
-                  <button onClick={() => remove(q.id)} aria-label={`Quitar ${q.title}`} className="rounded-sm p-2 text-dim hover:text-paper">✕</button>
+                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Subir ${q.title}`} className="rounded-sm p-2 text-2xl text-dim hover:text-paper disabled:opacity-20">▲</button>
+                  <button onClick={() => move(i, 1)} disabled={i === queued.length - 1} aria-label={`Bajar ${q.title}`} className="rounded-sm p-2 text-2xl text-dim hover:text-paper disabled:opacity-20">▼</button>
+                  <button onClick={() => remove(q.id)} aria-label={`Quitar ${q.title}`} className="rounded-sm p-2 text-2xl text-dim hover:text-paper">✕</button>
                 </li>
               ))}
             </ol>
-            {queued.length > shown.length && <p className="mt-2 text-lg text-dim">y {queued.length - shown.length} más</p>}
+            {queued.length > shown.length && <p className="mt-2 text-3xl text-dim">y {queued.length - shown.length} más</p>}
           </div>
         </div>
 
         {/* Talón de entrada: la línea perforada separa el programa de la invitación */}
         <div className="mt-auto flex flex-col items-center gap-3 border-t-2 border-dashed border-rule bg-ink p-6">
-          <p className="font-display text-3xl font-black uppercase">Súbete al cartel</p>
-          {qr && <img src={qr} alt={`QR para unirse a la sala ${code}`} width={512} height={512} className={`rounded-sm bg-white ${expanded ? "w-64" : "w-36"}`} />}
-          <p className="text-center text-lg">o entra a <span className="font-semibold">{joinUrl.replace(/^https?:\/\//, "")}</span></p>
-          <RoomCode code={code} size={expanded ? "xl" : "md"} />
+          <p className="font-display text-4xl font-black uppercase">Súbete al cartel</p>
+          {qr && <img src={qr} alt={`QR para unirse a la sala ${code}`} width={512} height={512} className={`rounded-sm bg-white ${expanded ? "w-72" : "w-56"}`} />}
+          <p className="text-center text-3xl">o entra a <span className="font-semibold">{joinUrl.replace(/^https?:\/\//, "")}</span></p>
+          <RoomCode code={code} size="xl" />
         </div>
       </aside>
     </main>

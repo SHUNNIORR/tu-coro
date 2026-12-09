@@ -33,7 +33,7 @@ function Join({ code, onJoin }: { code: string; onJoin: (g: Guest) => void }) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 p-6">
       <div className="flex items-center gap-3 text-dim">Sala <RoomCode code={code} /></div>
-      <h1 className="font-display text-6xl leading-[0.9] font-black uppercase">¿Cómo te anunciamos?</h1>
+      <h1 className="font-display text-6xl leading-none font-black uppercase">¿Cómo te anunciamos?</h1>
       <form onSubmit={join} className="flex flex-col gap-3">
         <label htmlFor="nickname" className="font-semibold">Tu nombre en el cartel</label>
         <input id="nickname" autoFocus required value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={24}
@@ -80,11 +80,12 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 p-4 pb-10">
       <header className="flex items-start justify-between gap-3 border-b border-dashed border-rule pb-4">
         <div className="min-w-0">
-          <p className="truncate text-dim">{state.room.name ?? "Sala"} · <span className="font-display font-bold tracking-widest text-paper">{code}</span></p>
+          <p className="truncate text-dim">{state.room.name ?? "Sala"}</p>
           <p className="truncate font-display text-3xl font-extrabold uppercase">Hola, {guest.nickname}</p>
+          <div className="mt-2"><RoomCode code={code} /></div>
         </div>
         <button onClick={() => navigator.share?.({ title: "Karaoke", url: location.href })}
-          className="shrink-0 rounded-sm border border-rule px-3 py-2 hover:border-paper">Compartir</button>
+          className="min-h-11 shrink-0 rounded-sm border border-rule px-3 py-2 hover:border-paper">Compartir</button>
       </header>
 
       <section aria-live="polite">
@@ -103,7 +104,7 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
       </section>
 
       {myNext >= 0 && (
-        <p className="rounded-sm bg-flare p-3 text-center font-display text-2xl font-extrabold text-ink uppercase">
+        <p className="rounded-sm border-t-2 border-dashed border-ink bg-flare p-3 text-center font-display text-2xl font-extrabold text-ink uppercase">
           {myNext === 0 ? "¡Te toca en la siguiente!" : `Te toca en ${myNext + 1}`}
         </p>
       )}
@@ -133,12 +134,12 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
               <li key={q.id} className={`flex items-center gap-3 border-b border-rule py-3 ${mine ? "bg-stage" : ""}`}>
                 <span className="w-8 text-right font-display text-2xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-display text-xl font-bold uppercase" style={{ color: q.color }}>{q.nickname}{mine && " (tú)"}</p>
+                  <p className={`truncate font-display font-bold uppercase ${i === 0 ? "text-3xl" : "text-xl"}`} style={{ color: q.color }}>{q.nickname}{mine && " (tú)"}</p>
                   <p className="truncate">{q.title}</p>
                 </div>
                 {mine && (
                   <button onClick={() => remove(q.id)} aria-label={`Quitar ${q.title}`}
-                    className="rounded-sm px-3 py-2 text-dim hover:bg-ink hover:text-paper">Quitar</button>
+                    className="min-h-11 rounded-sm px-3 py-2 text-dim hover:bg-ink hover:text-paper">Quitar</button>
                 )}
               </li>
             );
