@@ -24,6 +24,7 @@ declare global {
 }
 
 const PANEL_SECONDS = 30;
+const PANEL_OPEN_MS = 10_000;
 
 // Nombres largos bajan de tamaño en vez de ocupar media pantalla (cortes a 12 y 20 caracteres)
 const fit = (text: string, [big, mid, small]: string[]) => {
@@ -52,6 +53,15 @@ export default function TvScreen() {
   const [qr, setQr] = useState("");
   const [flashId, setFlashId] = useState<string | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  // Mientras suena, el panel queda mínimo (QR y cola corta); al tocarlo se abre y se vuelve a cerrar solo
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const poke = () => {
+    setOpen(true);
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setOpen(false), PANEL_OPEN_MS);
+  };
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
   const [toast, notify] = useToast("top-6 right-6 max-w-[34rem] text-3xl");
   const playerEl = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
@@ -135,6 +145,7 @@ export default function TvScreen() {
   if (!state) return <p role="status" className="p-16 text-4xl text-dim">Cargando la sala…</p>;
 
   const expanded = !playing || (remaining !== null && remaining < PANEL_SECONDS);
+  const compact = !expanded && !open && !confirmEnd;
 
   const move = (i: number, dir: -1 | 1) => {
     const q = queued[i];
@@ -186,7 +197,24 @@ export default function TvScreen() {
         )}
       </section>
 
-      <aside className={`flex flex-col gap-6 overflow-y-auto border-l border-rule bg-stage transition-[width] duration-500 ${expanded ? "w-[38rem]" : "w-[32rem]"}`}>
+      <aside onClick={compact ? undefined : poke} onPointerMove={open ? poke : undefined} onKeyDown={open ? poke : undefined}
+        className={`flex flex-col gap-6 overflow-y-auto border-l border-rule bg-stage transition-[width] duration-500 ${expanded ? "w-[38rem]" : open || confirmEnd ? "w-[32rem]" : "w-[20rem]"}`}>
+        {compact ? (
+          <button onClick={poke} aria-expanded={false} className="flex flex-col gap-3 p-6 pb-0 text-left">
+            <span className="border-b border-rule pb-2 text-2xl text-dim">Siguientes</span>
+            {queued.length === 0 && <span className="text-2xl text-dim">La cola está vacía</span>}
+            <ol>
+              {queued.slice(0, 3).map((q, i) => (
+                <li key={q.id} className="flex items-baseline gap-2 border-b border-rule py-1">
+                  <span className="w-8 font-display text-2xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="truncate font-display text-3xl font-extrabold uppercase" style={{ color: q.color }}>{q.nickname}</span>
+                </li>
+              ))}
+            </ol>
+            {queued.length > 3 && <span className="text-2xl text-dim">y {queued.length - 3} más</span>}
+            <span className="text-xl text-dim underline underline-offset-4">Toca para ver controles</span>
+          </button>
+        ) : (
         <div className="flex flex-col gap-6 p-6 pb-0">
           {playing ? (
             <div>
@@ -240,12 +268,13 @@ export default function TvScreen() {
             </button>
           )}
         </div>
+        )}
 
         {/* Talón de entrada: la línea perforada separa el programa de la invitación */}
-        <div className="mt-auto flex items-center gap-5 border-t-2 border-dashed border-rule bg-ink p-6">
-          {qr && <img src={qr} alt={`QR para unirse a la sala ${code}`} width={512} height={512} className={`shrink-0 rounded-sm bg-white ${expanded ? "w-60" : "w-48"}`} />}
-          <div className="flex min-w-0 flex-col gap-3">
-            <p className="font-display text-4xl leading-none font-black uppercase">Súbete al cartel</p>
+        <div className={`mt-auto flex gap-5 border-t-2 border-dashed border-rule bg-ink p-6 ${compact ? "flex-col items-center" : "items-center"}`}>
+          {qr && <img src={qr} alt={`QR para unirse a la sala ${code}`} width={512} height={512} className={`shrink-0 rounded-sm bg-white ${expanded || compact ? "w-60" : "w-48"}`} />}
+          <div className={`flex min-w-0 flex-col gap-3 ${compact ? "items-center text-center" : ""}`}>
+            {!compact && <p className="font-display text-4xl leading-none font-black uppercase">Súbete al cartel</p>}
             <RoomCode code={code} size={expanded ? "xl" : "lg"} />
             <p className="text-2xl break-all text-dim">{joinUrl.replace(/^https?:\/\//, "")}</p>
           </div>

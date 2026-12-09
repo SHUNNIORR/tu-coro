@@ -60,6 +60,10 @@ await tv.waitForURL(/\/r\/[A-Z]{6}\/tv$/);
 const code = tv.url().match(/\/r\/([A-Z]{6})\/tv/)[1];
 const hostToken = await tv.evaluate((c) => localStorage.getItem(`karaoke:host:${c}`), code);
 const aside = tv.locator("aside");
+// Mientras suena, el panel está compacto: un toque lo abre (y se cierra solo a los 10 s)
+const openPanel = async () => {
+  if (await aside.getByRole("button", { name: /Toca para ver controles/ }).isVisible()) await aside.getByRole("button", { name: /Toca para ver controles/ }).click();
+};
 
 await test("la TV muestra QR con la URL de la sala y el código", async () => {
   await tv.getByAltText(`QR para unirse a la sala ${code}`).waitFor();
@@ -98,13 +102,22 @@ await test("al agregar con la cola vacía, la TV arranca sola esa canción", asy
   await phone.getByRole("button", { name: "Agregar" }).click();
   const playing = await waitFor(() => playingOf(code), 15000, "que suene la canción");
   assert.equal(playing.youtube_id, "dQw4w9WgXcQ");
+  await tv.waitForTimeout(1500);
+  await openPanel();
   await aside.getByText("Ahora canta").waitFor();
   await phone.getByText("Sonando en estos momentos...").waitFor();
   await phone.locator("section", { hasText: "Sonando" }).getByText("Ana").waitFor();
 });
 
 await test("el video realmente se reproduce (el panel se achica al conocer la duración)", async () => {
-  await waitFor(async () => /w-\[32rem\]/.test(await aside.getAttribute("class")), 20000, "duración del video");
+  await waitFor(async () => /w-\[20rem\]/.test(await aside.getAttribute("class")), 20000, "duración del video");
+});
+
+await test("mientras suena, el panel compacto se abre al tocarlo y se cierra solo", async () => {
+  await openPanel();
+  assert.match(await aside.getAttribute("class"), /w-\[32rem\]/);
+  await aside.getByRole("button", { name: "Saltar" }).waitFor();
+  await waitFor(async () => /w-\[20rem\]/.test(await aside.getAttribute("class")), 14000, "que se cierre solo");
 });
 
 await test("un video con embed bloqueado también se rechaza desde el celular", async () => {
@@ -144,6 +157,7 @@ await test("un video que falla al reproducirse se marca como error y se salta so
        SELECT 'e2e-blocked-${code}', r.id, p.id, 'KsYPqZZWF7o', 'Video bloqueado', 
               (SELECT MIN(position) FROM queue_items WHERE room_id = r.id AND status = 'queued') - 0.5, 0
        FROM rooms r JOIN participants p ON p.room_id = r.id WHERE r.code = '${code}' AND p.nickname = 'Juan'`);
+  await openPanel();
   await tv.getByRole("button", { name: "Saltar" }).click();
   const next = await waitFor(async () => {
     const p = await playingOf(code);
@@ -159,6 +173,7 @@ await test("el host reordena desde la TV", async () => {
   await phone.getByLabel(/Pide una canción/).fill(VIDEO_B);
   await phone.getByRole("button", { name: "Agregar" }).click();
   await aside.locator("ol li").nth(1).getByText("Ana").waitFor();
+  await openPanel();
   await aside.locator("ol li").nth(1).getByRole("button", { name: "Subir" }).click();
   await tv.getByText(/sube al puesto 1/).waitFor();
   await aside.locator("ol li").nth(0).getByText("Ana").waitFor();
@@ -175,8 +190,10 @@ await test("si el host cierra y vuelve a abrir la TV, retoma la canción que son
   const before = await playingOf(code);
   await tv.reload();
   await tv.getByRole("button", { name: "Empezar karaoke" }).click();
+  await tv.waitForTimeout(1500);
+  await openPanel();
   await aside.getByText("Ahora canta").waitFor();
-  await waitFor(async () => /w-\[32rem\]/.test(await aside.getAttribute("class")), 20000, "que cargue el video");
+  await waitFor(async () => /w-\[20rem\]/.test(await aside.getAttribute("class")), 20000, "que cargue el video");
   assert.equal((await playingOf(code)).id, before.id);
 });
 
@@ -203,6 +220,7 @@ await test("el host termina la sala con confirmación; TV y celular muestran el 
   await phone.getByLabel(/nombre/i).fill("Ana otra vez");
   await phone.getByRole("button", { name: "Entrar a la sala" }).click();
   await phone.getByText(/Hola, Ana otra vez/i).waitFor();
+  await openPanel();
   await aside.getByRole("button", { name: "Terminar sala" }).click();
   await aside.getByRole("button", { name: "Cancelar" }).click(); // cancelar no cierra nada
   assert.equal((await fetch(`${BASE}/api/rooms/${code}`)).status, 200);
