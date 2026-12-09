@@ -25,8 +25,7 @@
 		{
 			"binding": "DB",
 			"database_name": "tu-coro-db",
-			// Reemplazar por el id real tras `wrangler d1 create tu-coro-db` (en local da igual)
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "36ae95a1-d32d-4031-b135-2efa27badf1e",
 			"migrations_dir": "migrations"
 		}
 	],
