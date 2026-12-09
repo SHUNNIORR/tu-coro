@@ -36,10 +36,10 @@ button:not(:disabled) {
   }
 }
 
-/* Señal de turno ("¡Te toca!" y "Sigue"): el fondo alterna naranja/amarillo rápido, sin moverse.
-   0,6 s por ciclo: menos de 3 destellos por segundo (WCAG 2.3.1) */
+/* Señal de turno ("¡Te toca!" y la fila de quien sigue en la TV): el fondo alterna naranja/amarillo, sin moverse.
+   0,4 s por ciclo = 2,5 destellos por segundo: lo más rápido sin pasar el límite de 3 de WCAG 2.3.1 */
 .your-turn {
-  animation: your-turn 0.6s ease-in-out infinite;
+  animation: your-turn 0.4s ease-in-out infinite;
 }
 @keyframes your-turn {
   0%, 100% { background-color: var(--color-flare); }

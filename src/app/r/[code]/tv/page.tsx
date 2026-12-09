@@ -264,23 +264,25 @@ export default function TvScreen() {
             <p className="border-b border-rule pb-2 text-3xl text-dim">Siguientes</p>
             {queued.length === 0 && <p className="py-3 text-3xl text-dim">La cola está vacía</p>}
             <ol>
-              {shown.map((q, i) => (
-                <li key={q.id} className={`flex items-center gap-2 border-b border-rule py-2 ${flashId === q.id ? "flash" : ""}`}
+              {shown.map((q, i) => {
+                // Misma señal de turno que el "¡Te toca!" del celular: la fila de quien sube parpadea en los últimos 30 s
+                const next = i === 0 && endingSoon;
+                const muted = next ? "text-ink" : "text-dim hover:text-paper";
+                return (
+                <li key={q.id} className={`flex items-center gap-2 border-b border-rule py-2 ${next ? "your-turn rounded-sm px-2 text-ink" : ""} ${flashId === q.id ? "flash" : ""}`}
                   onAnimationEnd={() => setFlashId(null)}>
-                  <span className="w-10 font-display text-3xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+                  <span className={`w-10 font-display text-3xl font-extrabold tabular-nums ${next ? "" : "text-dim"}`}>{String(i + 1).padStart(2, "0")}</span>
                   <div className="min-w-0 flex-1">
-                    {/* Misma señal de turno que el "¡Te toca!" del celular: avisa quién sube al terminar esta canción */}
-                    {i === 0 && endingSoon && (
-                      <span className="your-turn inline-block rounded-sm bg-flare px-3 font-display text-2xl font-extrabold text-ink uppercase">Sigue</span>
-                    )}
-                    <p className={`truncate font-display font-extrabold uppercase ${billing[i] ?? "text-4xl"}`} style={{ color: q.color }}>{q.nickname}</p>
+                    {next && <span className="sr-only">Sigue: </span>}
+                    <p className={`truncate font-display font-extrabold uppercase ${billing[i] ?? "text-4xl"}`} style={next ? undefined : { color: q.color }}>{q.nickname}</p>
                     <p className="line-clamp-1 text-3xl leading-tight">{q.title}</p>
                   </div>
-                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Subir ${q.title}`} className="rounded-sm p-1 text-xl text-dim hover:text-paper disabled:opacity-20">▲</button>
-                  <button onClick={() => move(i, 1)} disabled={i === queued.length - 1} aria-label={`Bajar ${q.title}`} className="rounded-sm p-1 text-xl text-dim hover:text-paper disabled:opacity-20">▼</button>
-                  <button onClick={() => remove(q)} aria-label={`Quitar ${q.title}`} className="rounded-sm p-1 text-xl text-dim hover:text-paper">✕</button>
+                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Subir ${q.title}`} className={`rounded-sm p-1 text-xl disabled:opacity-20 ${muted}`}>▲</button>
+                  <button onClick={() => move(i, 1)} disabled={i === queued.length - 1} aria-label={`Bajar ${q.title}`} className={`rounded-sm p-1 text-xl disabled:opacity-20 ${muted}`}>▼</button>
+                  <button onClick={() => remove(q)} aria-label={`Quitar ${q.title}`} className={`rounded-sm p-1 text-xl ${muted}`}>✕</button>
                 </li>
-              ))}
+                );
+              })}
             </ol>
             {queued.length > shown.length && <p className="mt-2 text-3xl text-dim">y {queued.length - shown.length} más</p>}
           </div>
