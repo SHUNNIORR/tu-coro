@@ -1,5 +1,5 @@
 {
-  "name": "karaoke-app",
+  "name": "tu-coro",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -11,8 +11,8 @@
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
-    "db:migrate:local": "wrangler d1 migrations apply karaoke-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply karaoke-db --remote",
+    "db:migrate:local": "wrangler d1 migrations apply tu-coro-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply tu-coro-db --remote",
     "test": "node --no-warnings --experimental-strip-types src/lib/youtube.test.ts",
     "test:api": "node tests/api.test.mjs",
     "test:e2e": "node tests/tv.e2e.mjs"

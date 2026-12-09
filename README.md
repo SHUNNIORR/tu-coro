@@ -1,4 +1,4 @@
-# Karaoke (nombre provisional)
+# Tu Coro
 
 Web para karaoke con amigos: el host crea una sala en la TV/laptop, los invitados entran por QR o URL con un nickname,
 pegan links de YouTube y la TV los reproduce en orden de llegada.
@@ -44,7 +44,7 @@ Tiempo real: cada cambio en D1 avisa al `RoomHub`, que manda `changed` a todos l
 
 ```bash
 npx wrangler login
-npx wrangler d1 create karaoke-db      # copia el database_id en wrangler.jsonc
+npx wrangler d1 create tu-coro-db      # copia el database_id en wrangler.jsonc
 npm run db:migrate:remote
 npm run deploy
 ```

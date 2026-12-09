@@ -7,8 +7,8 @@ const display = Big_Shoulders({ variable: "--font-big-shoulders", subsets: ["lat
 const text = Barlow({ variable: "--font-barlow", subsets: ["latin"], weight: ["400", "600"] });
 
 export const metadata: Metadata = {
-  title: "Karaoke",
-  description: "Salas de karaoke con amigos: encola canciones de YouTube desde el celular",
+  title: "Tu Coro",
+  description: "Tu Coro: salas de karaoke con amigos: encola canciones de YouTube desde el celular",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

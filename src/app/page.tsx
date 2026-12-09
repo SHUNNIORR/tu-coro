@@ -28,6 +28,7 @@ export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-12 p-6">
       <header>
+        <p className="mb-6 font-display text-3xl font-black text-flare uppercase">Tu Coro</p>
         <p className="text-dim">Esta noche canta</p>
         <h1 className="font-display text-8xl leading-[0.85] font-black uppercase">
           tu

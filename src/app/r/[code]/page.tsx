@@ -95,7 +95,7 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
   // Sin Web Share (p. ej. Firefox de escritorio) se copia el link
   const share = () =>
     navigator.share
-      ? navigator.share({ title: "Karaoke", url: location.href }).catch(() => {})
+      ? navigator.share({ title: "Tu Coro", url: location.href }).catch(() => {})
       : navigator.clipboard.writeText(location.href).then(() => notify("Link de la sala copiado"), () => notify(location.href));
 
   return (

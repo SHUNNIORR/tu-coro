@@ -154,7 +154,7 @@ export default function TvScreen() {
         {!started && (
           <div className="absolute inset-0 flex flex-col items-start justify-center gap-8 bg-ink p-16">
             <p className="text-2xl text-dim">Esta noche en</p>
-            <h1 className="max-w-4xl font-display text-9xl leading-[0.85] font-black uppercase">{state?.room.name ?? "Karaoke"}</h1>
+            <h1 className="max-w-4xl font-display text-9xl leading-[0.85] font-black uppercase">{state?.room.name ?? "Tu Coro"}</h1>
             <button onClick={start} className="rounded-sm bg-flare px-10 py-5 font-display text-4xl font-black text-ink uppercase hover:brightness-110 active:brightness-90">
               Empezar karaoke
             </button>

@@ -31,7 +31,7 @@ const api = async (path, { method, body, token } = {}) => {
   return res.json();
 };
 const sql = (command) =>
-  execFileSync("npx", ["wrangler", "d1", "execute", "karaoke-db", "--local", "--json", "--command", command], { encoding: "utf8" });
+  execFileSync("npx", ["wrangler", "d1", "execute", "tu-coro-db", "--local", "--json", "--command", command], { encoding: "utf8" });
 async function waitFor(fn, ms = 20000, what = "condición") {
   const end = Date.now() + ms;
   for (;;) {

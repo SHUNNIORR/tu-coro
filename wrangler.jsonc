@@ -2,7 +2,7 @@
 	"$schema": "node_modules/wrangler/config-schema.json",
 	// Worker propio: atiende /ws/* con el Durable Object y pasa el resto a Next.js
 	"main": "worker.ts",
-	"name": "karaoke-app",
+	"name": "tu-coro",
 	"compatibility_date": "2026-12-08",
 	"compatibility_flags": [
 		"nodejs_compat",
@@ -15,7 +15,7 @@
 	"services": [
 		{
 			"binding": "WORKER_SELF_REFERENCE",
-			"service": "karaoke-app"
+			"service": "tu-coro"
 		}
 	],
 	"images": {
@@ -24,8 +24,8 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "karaoke-db",
-			// Reemplazar por el id real tras `wrangler d1 create karaoke-db` (en local da igual)
+			"database_name": "tu-coro-db",
+			// Reemplazar por el id real tras `wrangler d1 create tu-coro-db` (en local da igual)
 			"database_id": "00000000-0000-0000-0000-000000000000",
 			"migrations_dir": "migrations"
 		}
