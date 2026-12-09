@@ -1,0 +1,37 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Worker propio: atiende /ws/* con el Durable Object y pasa el resto a Next.js
+	"main": "worker.ts",
+	"name": "karaoke-app",
+	"compatibility_date": "2026-12-08",
+	"compatibility_flags": [
+		"nodejs_compat",
+		"global_fetch_strictly_public"
+	],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		{
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "karaoke-app"
+		}
+	],
+	"images": {
+		"binding": "IMAGES"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "karaoke-db",
+			// Reemplazar por el id real tras `wrangler d1 create karaoke-db` (en local da igual)
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+	"durable_objects": {
+		"bindings": [{ "name": "ROOM_HUB", "class_name": "RoomHub" }]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomHub"] }]
+}
