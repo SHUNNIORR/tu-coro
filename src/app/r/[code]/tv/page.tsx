@@ -183,9 +183,9 @@ export default function TvScreen() {
                     <p className={`truncate font-display font-extrabold uppercase ${billing[i]}`} style={{ color: q.color }}>{q.nickname}</p>
                     <p className="line-clamp-1 text-3xl leading-tight">{q.title}</p>
                   </div>
-                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Subir ${q.title}`} className="rounded-sm p-2 text-2xl text-dim hover:text-paper disabled:opacity-20">▲</button>
-                  <button onClick={() => move(i, 1)} disabled={i === queued.length - 1} aria-label={`Bajar ${q.title}`} className="rounded-sm p-2 text-2xl text-dim hover:text-paper disabled:opacity-20">▼</button>
-                  <button onClick={() => remove(q.id)} aria-label={`Quitar ${q.title}`} className="rounded-sm p-2 text-2xl text-dim hover:text-paper">✕</button>
+                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Subir ${q.title}`} className="rounded-sm p-1 text-xl text-dim hover:text-paper disabled:opacity-20">▲</button>
+                  <button onClick={() => move(i, 1)} disabled={i === queued.length - 1} aria-label={`Bajar ${q.title}`} className="rounded-sm p-1 text-xl text-dim hover:text-paper disabled:opacity-20">▼</button>
+                  <button onClick={() => remove(q.id)} aria-label={`Quitar ${q.title}`} className="rounded-sm p-1 text-xl text-dim hover:text-paper">✕</button>
                 </li>
               ))}
             </ol>
@@ -194,11 +194,13 @@ export default function TvScreen() {
         </div>
 
         {/* Talón de entrada: la línea perforada separa el programa de la invitación */}
-        <div className="mt-auto flex flex-col items-center gap-3 border-t-2 border-dashed border-rule bg-ink p-6">
-          <p className="font-display text-4xl font-black uppercase">Súbete al cartel</p>
-          {qr && <img src={qr} alt={`QR para unirse a la sala ${code}`} width={512} height={512} className={`rounded-sm bg-white ${expanded ? "w-72" : "w-56"}`} />}
-          <p className="text-center text-3xl">o entra a <span className="font-semibold">{joinUrl.replace(/^https?:\/\//, "")}</span></p>
-          <RoomCode code={code} size="xl" />
+        <div className="mt-auto flex items-center gap-5 border-t-2 border-dashed border-rule bg-ink p-6">
+          {qr && <img src={qr} alt={`QR para unirse a la sala ${code}`} width={512} height={512} className={`shrink-0 rounded-sm bg-white ${expanded ? "w-60" : "w-48"}`} />}
+          <div className="flex min-w-0 flex-col gap-3">
+            <p className="font-display text-4xl leading-none font-black uppercase">Súbete al cartel</p>
+            <RoomCode code={code} size={expanded ? "xl" : "lg"} />
+            <p className="text-2xl break-all text-dim">{joinUrl.replace(/^https?:\/\//, "")}</p>
+          </div>
         </div>
       </aside>
     </main>

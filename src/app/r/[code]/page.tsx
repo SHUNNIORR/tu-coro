@@ -33,7 +33,7 @@ function Join({ code, onJoin }: { code: string; onJoin: (g: Guest) => void }) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 p-6">
       <div className="flex items-center gap-3 text-dim">Sala <RoomCode code={code} /></div>
-      <h1 className="font-display text-6xl leading-none font-black uppercase">¿Cómo te anunciamos?</h1>
+      <h1 className="font-display text-6xl leading-[1.05] font-black uppercase">¿Cómo te anunciamos?</h1>
       <form onSubmit={join} className="flex flex-col gap-3">
         <label htmlFor="nickname" className="font-semibold">Tu nombre en el cartel</label>
         <input id="nickname" autoFocus required value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={24}
