@@ -198,24 +198,24 @@ export default function TvScreen() {
       </section>
 
       <aside onClick={compact ? undefined : poke} onPointerMove={open ? poke : undefined} onKeyDown={open ? poke : undefined}
-        className={`flex flex-col gap-6 overflow-y-auto border-l border-rule bg-stage transition-[width] duration-500 ${expanded ? "w-[38rem]" : open || confirmEnd ? "w-[32rem]" : "w-[20rem]"}`}>
+        className={`flex flex-col gap-6 overflow-y-auto border-l border-rule bg-stage transition-[width] duration-500 ${expanded ? "w-[38rem]" : open || confirmEnd ? "w-[32rem]" : "w-[15rem]"}`}>
         {compact ? (
-          <button onClick={poke} aria-expanded={false} className="flex flex-col gap-3 p-6 pb-0 text-left">
-            <span className="border-b border-rule pb-2 text-2xl text-dim">Siguientes</span>
-            {queued.length === 0 && <span className="text-2xl text-dim">La cola está vacía</span>}
+          <button onClick={poke} aria-expanded={false} className="flex flex-col gap-3 p-4 pb-0 text-left">
+            <span className="border-b border-rule pb-2 text-xl text-dim">Siguientes</span>
+            {queued.length === 0 && <span className="text-xl text-dim">La cola está vacía</span>}
             <ol>
               {queued.slice(0, 5).map((q, i) => (
                 <li key={q.id} className="flex items-baseline gap-2 border-b border-rule py-2">
-                  <span className="w-8 shrink-0 font-display text-2xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="w-6 shrink-0 font-display text-xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-display text-3xl font-extrabold uppercase" style={{ color: q.color }}>{q.nickname}</span>
-                    <span className="block truncate text-xl">{q.title}</span>
+                    <span className="block truncate font-display text-2xl font-extrabold uppercase" style={{ color: q.color }}>{q.nickname}</span>
+                    <span className="block truncate text-lg">{q.title}</span>
                   </span>
                 </li>
               ))}
             </ol>
-            {queued.length > 5 && <span className="text-2xl text-dim">y {queued.length - 5} más</span>}
-            <span className="text-xl text-dim underline underline-offset-4">Toca para ver controles</span>
+            {queued.length > 5 && <span className="text-xl text-dim">y {queued.length - 5} más</span>}
+            <span className="text-lg text-dim underline underline-offset-4">Toca para ver controles</span>
           </button>
         ) : (
         <div className="flex flex-col gap-6 p-6 pb-0">
@@ -274,12 +274,12 @@ export default function TvScreen() {
         )}
 
         {/* Talón de entrada: la línea perforada separa el programa de la invitación */}
-        <div className={`mt-auto flex gap-5 border-t-2 border-dashed border-rule bg-ink p-6 ${compact ? "flex-col items-center" : "items-center"}`}>
-          {qr && <img src={qr} alt={`QR para unirse a la sala ${code}`} width={512} height={512} className={`shrink-0 rounded-sm bg-white ${expanded || compact ? "w-60" : "w-48"}`} />}
+        <div className={`mt-auto flex gap-5 border-t-2 border-dashed border-rule bg-ink ${compact ? "flex-col items-center p-4" : "items-center p-6"}`}>
+          {qr && <img src={qr} alt={`QR para unirse a la sala ${code}`} width={512} height={512} className={`shrink-0 rounded-sm bg-white ${expanded ? "w-60" : "w-48"}`} />}
           <div className={`flex min-w-0 flex-col gap-3 ${compact ? "items-center text-center" : ""}`}>
             {!compact && <p className="font-display text-4xl leading-none font-black uppercase">Súbete al cartel</p>}
-            <RoomCode code={code} size={expanded ? "xl" : "lg"} />
-            <p className="text-2xl break-all text-dim">{joinUrl.replace(/^https?:\/\//, "")}</p>
+            <RoomCode code={code} size={expanded ? "xl" : compact ? "md" : "lg"} />
+            <p className={`break-all text-dim ${compact ? "text-lg" : "text-2xl"}`}>{joinUrl.replace(/^https?:\/\//, "")}</p>
           </div>
         </div>
       </aside>

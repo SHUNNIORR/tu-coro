@@ -110,14 +110,14 @@ await test("al agregar con la cola vacía, la TV arranca sola esa canción", asy
 });
 
 await test("el video realmente se reproduce (el panel se achica al conocer la duración)", async () => {
-  await waitFor(async () => /w-\[20rem\]/.test(await aside.getAttribute("class")), 20000, "duración del video");
+  await waitFor(async () => /w-\[15rem\]/.test(await aside.getAttribute("class")), 20000, "duración del video");
 });
 
 await test("mientras suena, el panel compacto se abre al tocarlo y se cierra solo", async () => {
   await openPanel();
   assert.match(await aside.getAttribute("class"), /w-\[32rem\]/);
   await aside.getByRole("button", { name: "Saltar" }).waitFor();
-  await waitFor(async () => /w-\[20rem\]/.test(await aside.getAttribute("class")), 14000, "que se cierre solo");
+  await waitFor(async () => /w-\[15rem\]/.test(await aside.getAttribute("class")), 14000, "que se cierre solo");
 });
 
 await test("un video con embed bloqueado también se rechaza desde el celular", async () => {
@@ -193,7 +193,7 @@ await test("si el host cierra y vuelve a abrir la TV, retoma la canción que son
   await tv.waitForTimeout(1500);
   await openPanel();
   await aside.getByText("Ahora canta").waitFor();
-  await waitFor(async () => /w-\[20rem\]/.test(await aside.getAttribute("class")), 20000, "que cargue el video");
+  await waitFor(async () => /w-\[15rem\]/.test(await aside.getAttribute("class")), 20000, "que cargue el video");
   assert.equal((await playingOf(code)).id, before.id);
 });
 
