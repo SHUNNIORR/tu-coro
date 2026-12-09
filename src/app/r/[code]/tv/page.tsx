@@ -24,7 +24,6 @@ declare global {
 }
 
 const PANEL_SECONDS = 30;
-const PANEL_OPEN_MS = 10_000;
 
 // Nombres largos bajan de tamaño en vez de ocupar media pantalla (cortes a 12 y 20 caracteres)
 const fit = (text: string, [big, mid, small]: string[]) => {
@@ -53,15 +52,6 @@ export default function TvScreen() {
   const [qr, setQr] = useState("");
   const [flashId, setFlashId] = useState<string | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
-  // Mientras suena, el panel queda mínimo (QR y cola corta); al tocarlo se abre y se vuelve a cerrar solo
-  const [open, setOpen] = useState(false);
-  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const poke = () => {
-    setOpen(true);
-    clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(() => setOpen(false), PANEL_OPEN_MS);
-  };
-  useEffect(() => () => clearTimeout(closeTimer.current), []);
   const [toast, notify] = useToast("top-6 right-6 max-w-[34rem] text-3xl");
   const playerEl = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
@@ -145,7 +135,8 @@ export default function TvScreen() {
   if (!state) return <p role="status" className="p-16 text-4xl text-dim">Cargando la sala…</p>;
 
   const expanded = !playing || (remaining !== null && remaining < PANEL_SECONDS);
-  const compact = !expanded && !open && !confirmEnd;
+  // Mientras suena: barra angosta y vertical con toda la cola y los controles, para darle el foco al video
+  const compact = !expanded;
 
   const move = (i: number, dir: -1 | 1) => {
     const q = queued[i];
@@ -168,7 +159,7 @@ export default function TvScreen() {
       notify(`No se pudo terminar la sala: ${e.message}`, true);
     });
 
-  const shown = queued.slice(0, expanded ? 4 : 3);
+  const shown = queued;
   // Jerarquía de cartel de festival: la siguiente canción en grande, las demás bajan de tamaño
   const billing = ["text-6xl", "text-5xl", "text-4xl", "text-4xl", "text-4xl"];
 
@@ -197,28 +188,59 @@ export default function TvScreen() {
         )}
       </section>
 
-      <aside onClick={compact ? undefined : poke} onPointerMove={open ? poke : undefined} onKeyDown={open ? poke : undefined}
-        className={`flex flex-col gap-6 overflow-y-auto border-l border-rule bg-stage transition-[width] duration-500 ${expanded ? "w-[38rem]" : open || confirmEnd ? "w-[32rem]" : "w-[15rem]"}`}>
-        {compact ? (
-          <button onClick={poke} aria-expanded={false} className="flex flex-col gap-3 p-4 pb-0 text-left">
-            <span className="border-b border-rule pb-2 text-xl text-dim">Siguientes</span>
-            {queued.length === 0 && <span className="text-xl text-dim">La cola está vacía</span>}
+      <aside className={`flex flex-col overflow-hidden border-l border-rule bg-stage transition-[width] duration-500 ${expanded ? "w-[38rem] gap-6" : "w-[15rem]"}`}>
+        {compact && playing ? (
+          <>
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+            <div>
+              <p className="text-lg text-dim">Ahora canta</p>
+              <p className="truncate font-display text-3xl leading-[1.05] font-black uppercase" style={{ color: playing.color }}>{playing.nickname}</p>
+              <p className="truncate text-lg">{playing.title}</p>
+              {started && (
+                <div className="mt-2 flex gap-2">
+                  <button onClick={() => (paused ? player.current?.playVideo() : player.current?.pauseVideo())}
+                    className="flex-1 rounded-sm border border-rule py-1 text-lg hover:border-paper">{paused ? "Reanudar" : "Pausar"}</button>
+                  <button onClick={() => advance(playing.id, "skipped")} className="flex-1 rounded-sm border border-rule py-1 text-lg hover:border-paper">Saltar</button>
+                </div>
+              )}
+            </div>
+
+            <p className="border-b border-rule pb-1 text-lg text-dim">Siguientes ({queued.length})</p>
+            {queued.length === 0 && <p className="text-lg text-dim">La cola está vacía</p>}
             <ol>
-              {queued.slice(0, 5).map((q, i) => (
-                <li key={q.id} className="flex items-baseline gap-2 border-b border-rule py-2">
+              {queued.map((q, i) => (
+                <li key={q.id} className={`flex gap-2 border-b border-rule py-2 ${flashId === q.id ? "flash" : ""}`} onAnimationEnd={() => setFlashId(null)}>
                   <span className="w-6 shrink-0 font-display text-xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-display text-2xl font-extrabold uppercase" style={{ color: q.color }}>{q.nickname}</span>
-                    <span className="block truncate text-lg">{q.title}</span>
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1">
+                      <p className="min-w-0 flex-1 truncate font-display text-2xl font-extrabold uppercase" style={{ color: q.color }}>{q.nickname}</p>
+                      <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Subir ${q.title}`} className="rounded-sm px-1 text-dim hover:text-paper disabled:opacity-20">▲</button>
+                      <button onClick={() => move(i, 1)} disabled={i === queued.length - 1} aria-label={`Bajar ${q.title}`} className="rounded-sm px-1 text-dim hover:text-paper disabled:opacity-20">▼</button>
+                      <button onClick={() => remove(q)} aria-label={`Quitar ${q.title}`} className="rounded-sm px-1 text-dim hover:text-paper">✕</button>
+                    </div>
+                    <p className="truncate text-lg">{q.title}</p>
+                  </div>
                 </li>
               ))}
             </ol>
-            {queued.length > 5 && <span className="text-xl text-dim">y {queued.length - 5} más</span>}
-            <span className="text-lg text-dim underline underline-offset-4">Toca para ver controles</span>
-          </button>
+
+          </div>
+          <div className="shrink-0 p-4 pt-2">
+              {confirmEnd ? (
+                <div role="group" aria-label="Confirmar fin de la sala" className="flex flex-col gap-2 border border-flare p-2">
+                  <p className="text-lg">¿Terminar la sala? Nadie podrá pedir más canciones.</p>
+                  <button onClick={endRoom} className="rounded-sm bg-flare py-1 font-display text-xl font-extrabold text-ink uppercase hover:brightness-110">Sí, terminar</button>
+                  <button onClick={() => setConfirmEnd(false)} className="rounded-sm border border-rule py-1 text-lg hover:border-paper">Cancelar</button>
+              </div>
+            ) : (
+              <button onClick={() => setConfirmEnd(true)} className="w-full rounded-sm border border-rule py-1 text-lg text-dim hover:border-paper hover:text-paper">
+                Terminar sala
+              </button>
+            )}
+          </div>
+          </>
         ) : (
-        <div className="flex flex-col gap-6 p-6 pb-0">
+        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6 pb-0">
           {playing ? (
             <div>
               <p className="text-3xl text-dim">Ahora canta</p>
@@ -246,7 +268,7 @@ export default function TvScreen() {
                   onAnimationEnd={() => setFlashId(null)}>
                   <span className="w-10 font-display text-3xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                   <div className="min-w-0 flex-1">
-                    <p className={`truncate font-display font-extrabold uppercase ${billing[i]}`} style={{ color: q.color }}>{q.nickname}</p>
+                    <p className={`truncate font-display font-extrabold uppercase ${billing[i] ?? "text-4xl"}`} style={{ color: q.color }}>{q.nickname}</p>
                     <p className="line-clamp-1 text-3xl leading-tight">{q.title}</p>
                   </div>
                   <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Subir ${q.title}`} className="rounded-sm p-1 text-xl text-dim hover:text-paper disabled:opacity-20">▲</button>
@@ -274,7 +296,7 @@ export default function TvScreen() {
         )}
 
         {/* Talón de entrada: la línea perforada separa el programa de la invitación */}
-        <div className={`mt-auto flex gap-5 border-t-2 border-dashed border-rule bg-ink ${compact ? "flex-col items-center p-4" : "items-center p-6"}`}>
+        <div className={`flex shrink-0 gap-5 border-t-2 border-dashed border-rule bg-ink ${compact ? "flex-col items-center p-4" : "items-center p-6"}`}>
           {qr && <img src={qr} alt={`QR para unirse a la sala ${code}`} width={512} height={512} className={`shrink-0 rounded-sm bg-white ${expanded ? "w-60" : "w-48"}`} />}
           <div className={`flex min-w-0 flex-col gap-3 ${compact ? "items-center text-center" : ""}`}>
             {!compact && <p className="font-display text-4xl leading-none font-black uppercase">Súbete al cartel</p>}
