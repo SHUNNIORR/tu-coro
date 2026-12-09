@@ -117,7 +117,7 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
           <div className="mt-2 flex gap-3">
             {playing.thumbnail && <img src={playing.thumbnail} alt="" width={112} height={64} className="h-16 w-28 shrink-0 rounded-sm object-cover" />}
             <div className="min-w-0">
-              <p className="truncate font-display text-4xl leading-none font-black uppercase" style={{ color: playing.color }}>{playing.nickname}</p>
+              <p className={`line-clamp-2 font-display leading-[1.05] font-black [overflow-wrap:anywhere] uppercase ${Array.from(playing.nickname).length > 12 ? "text-3xl" : "text-4xl"}`} style={{ color: playing.color }}>{playing.nickname}</p>
               <p className="mt-1 line-clamp-2">{playing.title}</p>
             </div>
           </div>

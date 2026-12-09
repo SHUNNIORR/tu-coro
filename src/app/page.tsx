@@ -33,7 +33,7 @@ export default function Home() {
           Tu Coro
         </p>
         <p className="text-dim">Esta noche canta</p>
-        <h1 className="font-display text-8xl leading-[0.85] font-black uppercase">
+        <h1 className="font-display text-8xl leading-[0.9] font-black uppercase">
           tu
           <br />
           gente

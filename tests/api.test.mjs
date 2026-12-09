@@ -96,6 +96,19 @@ await test("nickname largo se corta a 24 caracteres sin romper emojis", async ()
   assert.equal(r.data.nickname, "🎤".repeat(24));
 });
 
+await test("nickname con tildes se conserva y las marcas sueltas (zalgo) se quitan", async () => {
+  assert.equal((await join(room.code, "Ñandú Íñigo")).data.nickname, "Ñandú Íñigo");
+  assert.equal((await join(room.code, "N\u0303o\u0301")).data.nickname, "Ñó"); // tildes como marcas separadas se unen
+  assert.equal((await join(room.code, "Z\u0337a\u0336l\u0335g\u0334o")).data.nickname, "Zalgo");
+  assert.equal((await join(room.code, "  Mi   Voz  ")).data.nickname, "Mi Voz");
+  assert.equal((await join(room.code, "❤\uFE0F Amor")).data.nickname, "❤\uFE0F Amor");
+});
+
+await test("nombre de sala se corta a 60 caracteres sin romper emojis", async () => {
+  const r = await newRoom("x".repeat(59) + "🎤🎤");
+  assert.equal((await state(r.code)).room.name, "x".repeat(59) + "🎤");
+});
+
 await test("nickname con HTML se guarda como texto (React lo escapa)", async () => {
   const r = await join(room.code, "<b>x</b>");
   assert.equal(r.status, 201);

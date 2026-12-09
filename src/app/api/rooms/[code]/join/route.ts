@@ -1,11 +1,11 @@
-import { env, fail, getRoom, json, randomToken, sha256 } from "@/lib/server";
+import { cleanText, env, fail, getRoom, json, randomToken, sha256 } from "@/lib/server";
 
 const COLORS = ["#f43f5e", "#f97316", "#eab308", "#22c55e", "#06b6d4", "#3b82f6", "#a855f7", "#ec4899"];
 
 export async function POST(req: Request, ctx: RouteContext<"/api/rooms/[code]/join">) {
   const { code } = await ctx.params;
   const { nickname } = (await req.json().catch(() => ({}))) as { nickname?: string };
-  const nick = Array.from(nickname?.trim() ?? "").slice(0, 24).join(""); // por caracteres, no por unidades UTF-16 (emojis)
+  const nick = cleanText(nickname, 24);
   if (!nick) return fail("Escribe un nickname");
   const e = await env();
   const room = await getRoom(e.DB, code);

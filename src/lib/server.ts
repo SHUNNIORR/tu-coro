@@ -7,6 +7,14 @@ export async function env() {
 export const json = (data: unknown, status = 200) => Response.json(data, { status });
 export const fail = (error: string, status = 400) => json({ error }, status);
 
+// Texto visible (nombres): une tildes (NFC), quita marcas sueltas tipo "zalgo" (menos el selector de emoji),
+// junta espacios y corta por caracteres, no por unidades UTF-16, para no partir emojis.
+export function cleanText(text: unknown, max: number) {
+  if (typeof text !== "string") return "";
+  const clean = text.normalize("NFC").replace(/(?!\uFE0F)\p{M}/gu, "").replace(/\s+/g, " ").trim();
+  return Array.from(clean).slice(0, max).join("").trim();
+}
+
 export function randomToken() {
   return Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
 }

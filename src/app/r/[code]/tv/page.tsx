@@ -24,6 +24,12 @@ declare global {
 
 const PANEL_SECONDS = 30;
 
+// Nombres largos bajan de tamaño en vez de ocupar media pantalla (cortes a 12 y 20 caracteres)
+const fit = (text: string, [big, mid, small]: string[]) => {
+  const n = Array.from(text).length;
+  return n > 20 ? small : n > 12 ? mid : big;
+};
+
 function loadYouTubeApi() {
   return new Promise<void>((resolve) => {
     if (window.YT?.Player) return resolve();
@@ -154,7 +160,9 @@ export default function TvScreen() {
         {!started && (
           <div className="absolute inset-0 flex flex-col items-start justify-center gap-8 bg-ink p-16">
             <p className="text-2xl text-dim">Esta noche en</p>
-            <h1 className="max-w-4xl font-display text-9xl leading-[0.85] font-black uppercase">{state?.room.name ?? "Tu Coro"}</h1>
+            <h1 className={`max-w-5xl font-display leading-[1.05] font-black [overflow-wrap:anywhere] uppercase ${fit(state?.room.name ?? "", ["text-9xl", "text-8xl", "text-7xl"])}`}>
+              {state?.room.name ?? "Tu Coro"}
+            </h1>
             <button onClick={start} className="rounded-sm bg-flare px-10 py-5 font-display text-4xl font-black text-ink uppercase hover:brightness-110 active:brightness-90">
               Empezar karaoke
             </button>
@@ -174,7 +182,7 @@ export default function TvScreen() {
           {playing ? (
             <div>
               <p className="text-3xl text-dim">Ahora canta</p>
-              <p key={playing.id} className="telop font-display text-7xl leading-[0.9] font-black break-words uppercase"
+              <p key={playing.id} className={`telop font-display leading-[1.05] font-black [overflow-wrap:anywhere] uppercase ${fit(playing.nickname, ["text-7xl", "text-6xl", "text-5xl"])}`}
                 style={{ "--c": playing.color } as React.CSSProperties}>{playing.nickname}</p>
               <p className="mt-2 line-clamp-2 text-3xl leading-tight">{playing.title}</p>
               {started && (
