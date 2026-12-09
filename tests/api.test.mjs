@@ -1,0 +1,245 @@
+// Casos límite de la API. Requiere el servidor corriendo: `npm run preview` (o wrangler dev) y luego `npm run test:api`.
+import assert from "node:assert/strict";
+
+const BASE = process.env.BASE ?? "http://localhost:8787";
+const OK_VIDEO = "https://youtu.be/dQw4w9WgXcQ"; // embebible
+const OK_VIDEO_2 = "https://www.youtube.com/watch?v=9bZkp7q19f0";
+const OK_VIDEO_3 = "https://youtube.com/shorts/kJQP7kiw5Fk";
+const BLOCKED_VIDEO = "https://youtu.be/KsYPqZZWF7o?si=VvCVRuTbOCKSvod7"; // Sing King, embed desactivado
+const MISSING_VIDEO = "https://youtu.be/aaaaaaaaaaa"; // no existe
+
+let passed = 0;
+const failed = [];
+async function test(name, fn) {
+  try {
+    await fn();
+    passed++;
+    console.log("✓", name);
+  } catch (err) {
+    failed.push(name);
+    console.log("✗", name, "\n   ", err.message.split("\n").slice(0, 4).join(" "));
+  }
+}
+
+async function call(path, { method, body, token, raw } = {}) {
+  const res = await fetch(BASE + path, {
+    method: method ?? (body !== undefined || raw !== undefined ? "POST" : "GET"),
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined),
+  });
+  return { status: res.status, data: await res.json().catch(() => null) };
+}
+
+const newRoom = async (name) => (await call("/api/rooms", { body: { name } })).data;
+const join = (code, nickname) => call(`/api/rooms/${code}/join`, { body: { nickname } });
+const add = (code, token, url) => call(`/api/rooms/${code}/songs`, { body: { url }, token });
+const state = async (code) => (await call(`/api/rooms/${code}`)).data;
+const advance = (code, token, body = {}) => call(`/api/rooms/${code}/advance`, { body, token });
+const order = (s) => s.queue.map((q) => `${q.nickname}:${q.status}`);
+
+function openSocket(code) {
+  const ws = new WebSocket(`${BASE.replace(/^http/, "ws")}/ws/${code}`);
+  const msgs = [];
+  ws.onmessage = (e) => msgs.push(e.data);
+  return new Promise((resolve, reject) => {
+    ws.onopen = () => resolve({ ws, msgs });
+    ws.onerror = reject;
+  });
+}
+const tick = (ms = 300) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- Salas ----------
+const room = await newRoom("Prueba casos límite");
+
+await test("crear sala devuelve código de 6 letras sin I ni O y token de host", async () => {
+  assert.match(room.code, /^[A-HJ-NP-Z]{6}$/);
+  assert.equal(room.hostToken.length, 48);
+});
+
+await test("crear sala sin body o con JSON roto también funciona", async () => {
+  assert.equal((await call("/api/rooms", { raw: "{no-json" })).status, 201);
+});
+
+await test("sala inexistente da 404 en GET, join y songs", async () => {
+  assert.equal((await call("/api/rooms/ZZZZZZ")).status, 404);
+  assert.equal((await join("ZZZZZZ", "Ana")).status, 404);
+  assert.equal((await add("ZZZZZZ", "x", OK_VIDEO)).status, 404);
+});
+
+await test("el código en minúsculas encuentra la sala", async () => {
+  assert.equal((await call(`/api/rooms/${room.code.toLowerCase()}`)).status, 200);
+});
+
+// ---------- Unirse ----------
+const ana = (await join(room.code, "Ana")).data;
+const juan = (await join(room.code, "Juan")).data;
+const carla = (await join(room.code, "Carla")).data;
+
+await test("nickname vacío o solo espacios se rechaza", async () => {
+  assert.equal((await join(room.code, "")).status, 400);
+  assert.equal((await join(room.code, "    ")).status, 400);
+  assert.equal((await join(room.code, undefined)).status, 400);
+});
+
+await test("nickname repetido da 409, también con otras mayúsculas o espacios", async () => {
+  assert.equal((await join(room.code, "Ana")).status, 409);
+  assert.equal((await join(room.code, "  Ana  ")).status, 409);
+  assert.equal((await join(room.code, "ANA")).status, 409);
+  assert.equal((await join(room.code, "ana")).status, 409);
+});
+
+await test("nickname largo se corta a 24 caracteres sin romper emojis", async () => {
+  const r = await join(room.code, "🎤".repeat(30));
+  assert.equal(r.status, 201);
+  assert.equal(Array.from(r.data.nickname).length, 24);
+  assert.ok(!r.data.nickname.includes("�"));
+  assert.equal(r.data.nickname, "🎤".repeat(24));
+});
+
+await test("nickname con HTML se guarda como texto (React lo escapa)", async () => {
+  const r = await join(room.code, "<b>x</b>");
+  assert.equal(r.status, 201);
+  assert.equal(r.data.nickname, "<b>x</b>");
+});
+
+// ---------- Agregar canciones ----------
+await test("sin token o con token inventado no se puede agregar", async () => {
+  assert.equal((await add(room.code, undefined, OK_VIDEO)).status, 401);
+  assert.equal((await add(room.code, "inventado", OK_VIDEO)).status, 401);
+});
+
+await test("links inválidos se rechazan con 400", async () => {
+  for (const url of ["hola", "", "https://vimeo.com/123", "https://www.youtube.com/playlist?list=PL123", "https://evil.com/watch?v=dQw4w9WgXcQ"])
+    assert.equal((await add(room.code, ana.token, url)).status, 400, url);
+  assert.equal((await call(`/api/rooms/${room.code}/songs`, { raw: "{no-json", token: ana.token })).status, 400);
+});
+
+await test("video con embed bloqueado se rechaza con mensaje claro", async () => {
+  const r = await add(room.code, ana.token, BLOCKED_VIDEO);
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /no permite reproducirse fuera de YouTube/);
+});
+
+await test("video inexistente se rechaza", async () => {
+  const r = await add(room.code, ana.token, MISSING_VIDEO);
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /No encontramos/);
+});
+
+await test("cola estrictamente por orden de llegada: Juan, Carla, Juan", async () => {
+  assert.equal((await add(room.code, juan.token, OK_VIDEO)).status, 201);
+  assert.equal((await add(room.code, carla.token, OK_VIDEO_2)).status, 201);
+  assert.equal((await add(room.code, juan.token, OK_VIDEO_3)).status, 201); // link de shorts
+  assert.deepEqual(order(await state(room.code)), ["Juan:queued", "Carla:queued", "Juan:queued"]);
+});
+
+await test("agregar en paralelo no deja posiciones repetidas ni pierde canciones", async () => {
+  const r = await newRoom("Paralelo");
+  const people = await Promise.all(["A", "B", "C", "D", "E", "F"].map(async (n) => (await join(r.code, n)).data));
+  const res = await Promise.all(people.map((p) => add(r.code, p.token, OK_VIDEO)));
+  assert.ok(res.every((x) => x.status === 201));
+  const s = await state(r.code);
+  assert.equal(s.queue.length, 6);
+  assert.equal(new Set(s.queue.map((q) => q.position)).size, 6, "posiciones repetidas");
+});
+
+// ---------- Permisos ----------
+await test("solo el host avanza la cola", async () => {
+  assert.equal((await advance(room.code, ana.token)).status, 403);
+  assert.equal((await advance(room.code, undefined)).status, 403);
+  assert.equal((await advance(room.code, room.hostToken, { result: "hackeado" })).status, 400);
+});
+
+await test("avanzar pone a sonar la primera de la cola", async () => {
+  assert.equal((await advance(room.code, room.hostToken)).status, 200);
+  assert.deepEqual(order(await state(room.code)), ["Juan:playing", "Carla:queued", "Juan:queued"]);
+});
+
+await test("avanzar dos veces seguidas (doble ENDED) no se salta una canción", async () => {
+  const playing = (await state(room.code)).queue[0];
+  await Promise.all([
+    advance(room.code, room.hostToken, { finishedId: playing.id }),
+    advance(room.code, room.hostToken, { finishedId: playing.id }),
+  ]);
+  assert.deepEqual(order(await state(room.code)), ["Carla:playing", "Juan:queued"]);
+  // un advance con un id viejo tampoco mueve nada
+  await advance(room.code, room.hostToken, { finishedId: playing.id });
+  assert.deepEqual(order(await state(room.code)), ["Carla:playing", "Juan:queued"]);
+});
+
+const s1 = await state(room.code);
+const carlaPlaying = s1.queue[0];
+const juanQueued = s1.queue[1];
+
+await test("un invitado no puede quitar canciones ajenas ni la que está sonando", async () => {
+  assert.equal((await call(`/api/rooms/${room.code}/songs/${juanQueued.id}`, { method: "DELETE", token: carla.token })).status, 403);
+  assert.equal((await call(`/api/rooms/${room.code}/songs/${carlaPlaying.id}`, { method: "DELETE", token: carla.token })).status, 403);
+  assert.equal((await call(`/api/rooms/${room.code}/songs/${juanQueued.id}`, { method: "DELETE" })).status, 401);
+});
+
+await test("un invitado no puede reordenar", async () => {
+  assert.equal((await call(`/api/rooms/${room.code}/songs/${juanQueued.id}`, { method: "PATCH", body: { position: -5 }, token: juan.token })).status, 403);
+});
+
+await test("reordenar valida la posición", async () => {
+  for (const position of [null, "1", undefined])
+    assert.equal((await call(`/api/rooms/${room.code}/songs/${juanQueued.id}`, { method: "PATCH", body: { position }, token: room.hostToken })).status, 400);
+});
+
+await test("el host reordena y la canción nueva igual va al final", async () => {
+  await add(room.code, ana.token, OK_VIDEO);
+  await add(room.code, carla.token, OK_VIDEO_2);
+  let q = (await state(room.code)).queue.filter((x) => x.status === "queued"); // Juan, Ana, Carla
+  assert.equal((await call(`/api/rooms/${room.code}/songs/${q[2].id}`, { method: "PATCH", body: { position: q[0].position - 1 }, token: room.hostToken })).status, 200);
+  await add(room.code, juan.token, OK_VIDEO_3);
+  assert.deepEqual(order(await state(room.code)), ["Carla:playing", "Carla:queued", "Juan:queued", "Ana:queued", "Juan:queued"]);
+});
+
+await test("un invitado quita su propia canción y el host cualquiera", async () => {
+  const q = (await state(room.code)).queue.filter((x) => x.status === "queued"); // Carla, Juan, Ana, Juan
+  assert.equal((await call(`/api/rooms/${room.code}/songs/${q[2].id}`, { method: "DELETE", token: ana.token })).status, 200);
+  assert.equal((await call(`/api/rooms/${room.code}/songs/${q[0].id}`, { method: "DELETE", token: room.hostToken })).status, 200);
+  assert.deepEqual(order(await state(room.code)), ["Carla:playing", "Juan:queued", "Juan:queued"]);
+  // quitar dos veces la misma no rompe nada
+  assert.equal((await call(`/api/rooms/${room.code}/songs/${q[2].id}`, { method: "DELETE", token: ana.token })).status, 403);
+});
+
+await test("cola vacía: avanzar termina la actual y no falla", async () => {
+  let s = await state(room.code);
+  while (s.queue.length) {
+    assert.equal((await advance(room.code, room.hostToken, { finishedId: s.queue[0].id })).status, 200);
+    s = await state(room.code);
+  }
+  assert.equal((await advance(room.code, room.hostToken)).status, 200);
+  assert.deepEqual(s.queue, []);
+});
+
+// ---------- Varias salas y tiempo real ----------
+await test("las salas están aisladas: tokens, colas y avisos por WebSocket", async () => {
+  const other = await newRoom("Otra");
+  const sockA = await openSocket(room.code);
+  const sockB = await openSocket(other.code);
+  const bob = (await join(other.code, "Ana")).data; // mismo nickname en otra sala: permitido
+  assert.ok(bob?.token);
+  assert.equal((await add(other.code, ana.token, OK_VIDEO)).status, 401, "token de otra sala");
+  assert.equal((await advance(other.code, room.hostToken)).status, 403, "host de otra sala");
+  assert.equal((await add(other.code, bob.token, OK_VIDEO)).status, 201);
+  await tick();
+  assert.equal(sockA.msgs.length, 0, "la sala A recibió avisos de la B");
+  assert.ok(sockB.msgs.includes(JSON.stringify({ type: "changed" })));
+  assert.equal((await state(room.code)).queue.length, 0);
+  sockA.ws.close();
+  sockB.ws.close();
+});
+
+await test("WebSocket: ping recibe pong y rutas inválidas no conectan", async () => {
+  const { ws, msgs } = await openSocket(room.code);
+  ws.send("ping");
+  await tick();
+  assert.deepEqual(msgs, ["pong"]);
+  ws.close();
+  assert.notEqual((await fetch(`${BASE}/ws/abc`)).status, 101);
+});
+
+console.log(`\n${passed} OK, ${failed.length} fallidas`);
+process.exit(failed.length ? 1 : 0);

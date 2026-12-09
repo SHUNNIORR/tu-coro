@@ -20,7 +20,12 @@ Con `next dev` la app funciona pero sin tiempo real (hay que recargar).
 
 Para probar desde el celular en la misma red, abre `http://<ip-de-tu-mac>:8787` (`npx wrangler dev --ip 0.0.0.0`).
 
-Tests: `npm test` (parser de links de YouTube).
+Tests:
+
+- `npm test`: parser de links de YouTube.
+- `npm run test:api`: 25 casos límite de la API (con el servidor corriendo).
+- `npm run test:e2e`: TV + celular en Chrome sin ventana y sin sonido (con el servidor corriendo y Google Chrome instalado).
+  Con `RESTART_CMD="<cómo reiniciar el servidor>"` también prueba la reconexión del WebSocket.
 
 ## Estructura
 

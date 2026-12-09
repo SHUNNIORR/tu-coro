@@ -38,7 +38,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `Error ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error((data as { error?: string }).error ?? `Error ${res.status}`), { status: res.status });
   return data as T;
 }
 
