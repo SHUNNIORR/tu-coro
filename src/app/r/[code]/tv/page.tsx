@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import { api, hostKey, movedPosition, useRoom, useStored } from "@/lib/client";
 import { RoomCode } from "@/components/RoomCode";
+import { useToast } from "@/components/Toast";
 
 // Tipos mínimos de la YouTube IFrame API (https://developers.google.com/youtube/iframe_api_reference)
 type YTPlayer = {
@@ -42,6 +43,8 @@ export default function TvScreen() {
   const [remaining, setRemaining] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [qr, setQr] = useState("");
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const [toast, notify] = useToast("top-6 right-6 max-w-[34rem] text-3xl");
   const playerEl = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
   const loadedId = useRef<string | null>(null);
@@ -58,6 +61,10 @@ export default function TvScreen() {
     advancing.current = true;
     try {
       await api(`/api/rooms/${code}/advance`, { body: { finishedId, result }, token });
+    } catch (e) {
+      // Si falla (red caída), se reintenta: si no, la TV se queda en la canción terminada
+      notify(`No se pudo pasar a la siguiente: ${(e as Error).message}. Reintentando…`, true);
+      setTimeout(() => advanceRef.current(finishedId, result), 3000);
     } finally {
       advancing.current = false;
     }
@@ -114,16 +121,26 @@ export default function TvScreen() {
   if (token === undefined) return null;
   if (!token)
     return <p className="p-8 text-2xl">Esta pantalla solo funciona en el navegador donde se creó la sala.</p>;
-  if (error) return <p role="alert" className="p-8 text-2xl text-flare">{error}</p>;
+  // Con la sala ya cargada, un error de red no desmonta el reproductor: se avisa y se sigue reintentando
+  if (error && !state) return <p role="alert" className="p-8 text-2xl text-flare">{error}</p>;
   if (!state) return <p role="status" className="p-16 text-4xl text-dim">Cargando la sala…</p>;
 
   const expanded = !playing || (remaining !== null && remaining < PANEL_SECONDS);
 
   const move = (i: number, dir: -1 | 1) => {
+    const q = queued[i];
     const position = movedPosition(queued, i, dir);
-    if (position !== null) api(`/api/rooms/${code}/songs/${queued[i].id}`, { method: "PATCH", body: { position }, token });
+    if (position === null) return;
+    api(`/api/rooms/${code}/songs/${q.id}`, { method: "PATCH", body: { position }, token }).then(
+      () => (setFlashId(q.id), notify(`${q.nickname} ${dir === -1 ? "sube" : "baja"} al puesto ${i + 1 + dir}`)),
+      (e: Error) => notify(`No se pudo mover: ${e.message}`, true),
+    );
   };
-  const remove = (id: string) => api(`/api/rooms/${code}/songs/${id}`, { method: "DELETE", token });
+  const remove = (q: { id: string; title: string; nickname: string }) =>
+    api(`/api/rooms/${code}/songs/${q.id}`, { method: "DELETE", token }).then(
+      () => notify(`Quitada: ${q.title}`),
+      (e: Error) => notify(`No se pudo quitar: ${e.message}`, true),
+    );
 
   const shown = queued.slice(0, expanded ? 4 : 3);
   // Jerarquía de cartel de festival: la siguiente canción en grande, las demás bajan de tamaño
@@ -177,7 +194,8 @@ export default function TvScreen() {
             {queued.length === 0 && <p className="py-3 text-3xl text-dim">La cola está vacía</p>}
             <ol>
               {shown.map((q, i) => (
-                <li key={q.id} className="flex items-center gap-2 border-b border-rule py-2">
+                <li key={q.id} className={`flex items-center gap-2 border-b border-rule py-2 ${flashId === q.id ? "flash" : ""}`}
+                  onAnimationEnd={() => setFlashId(null)}>
                   <span className="w-10 font-display text-3xl font-extrabold text-dim tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                   <div className="min-w-0 flex-1">
                     <p className={`truncate font-display font-extrabold uppercase ${billing[i]}`} style={{ color: q.color }}>{q.nickname}</p>
@@ -185,7 +203,7 @@ export default function TvScreen() {
                   </div>
                   <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Subir ${q.title}`} className="rounded-sm p-1 text-xl text-dim hover:text-paper disabled:opacity-20">▲</button>
                   <button onClick={() => move(i, 1)} disabled={i === queued.length - 1} aria-label={`Bajar ${q.title}`} className="rounded-sm p-1 text-xl text-dim hover:text-paper disabled:opacity-20">▼</button>
-                  <button onClick={() => remove(q.id)} aria-label={`Quitar ${q.title}`} className="rounded-sm p-1 text-xl text-dim hover:text-paper">✕</button>
+                  <button onClick={() => remove(q)} aria-label={`Quitar ${q.title}`} className="rounded-sm p-1 text-xl text-dim hover:text-paper">✕</button>
                 </li>
               ))}
             </ol>
@@ -203,6 +221,10 @@ export default function TvScreen() {
           </div>
         </div>
       </aside>
+      {error && (
+        <p role="alert" className="fixed inset-x-0 top-0 z-50 bg-flare p-3 text-center text-2xl font-semibold text-ink">Sin conexión con la sala, reintentando…</p>
+      )}
+      {toast}
     </main>
   );
 }

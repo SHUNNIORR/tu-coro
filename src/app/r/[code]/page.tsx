@@ -3,6 +3,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api, guestKey, useRoom, useStored, type Guest } from "@/lib/client";
 import { RoomCode } from "@/components/RoomCode";
+import { useToast } from "@/components/Toast";
 
 export default function GuestRoom() {
   const code = useParams<{ code: string }>().code.toUpperCase();
@@ -18,15 +19,20 @@ export default function GuestRoom() {
 function Join({ code, onJoin }: { code: string; onJoin: (g: Guest) => void }) {
   const [nickname, setNickname] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function join(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
     try {
       const g = await api<Guest>(`/api/rooms/${code}/join`, { body: { nickname } });
       localStorage.setItem(guestKey(code), JSON.stringify(g));
       onJoin(g);
     } catch (err) {
       setError((err as Error).message);
+      setBusy(false);
     }
   }
 
@@ -38,8 +44,8 @@ function Join({ code, onJoin }: { code: string; onJoin: (g: Guest) => void }) {
         <label htmlFor="nickname" className="font-semibold">Tu nombre en el cartel</label>
         <input id="nickname" autoFocus required value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={24}
           className="rounded-sm border border-rule bg-stage px-4 py-3 text-lg placeholder:text-dim" placeholder="Ana, Beto, La Voz…" />
-        <button className="rounded-sm bg-flare px-4 py-4 font-display text-2xl font-extrabold text-ink uppercase hover:brightness-110 active:brightness-90">
-          Entrar a la sala
+        <button disabled={busy} className="rounded-sm bg-flare px-4 py-4 font-display text-2xl font-extrabold text-ink uppercase hover:brightness-110 active:brightness-90 disabled:opacity-50">
+          {busy ? "Entrando…" : "Entrar a la sala"}
         </button>
       </form>
       {error && <p role="alert" className="text-flare">{error}</p>}
@@ -52,8 +58,9 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [toast, notify] = useToast("inset-x-4 bottom-6 flex justify-center");
 
-  if (error) return <p role="alert" className="p-6 text-lg text-flare">{error}</p>;
+  if (error && !state) return <p role="alert" className="p-6 text-lg text-flare">{error}</p>;
   if (!state) return <p role="status" className="p-6 text-dim">Cargando la sala…</p>;
 
   const playing = state.queue.find((q) => q.status === "playing");
@@ -67,6 +74,7 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
     try {
       await api(`/api/rooms/${code}/songs`, { body: { url }, token: guest.token });
       setUrl("");
+      notify("Canción agregada a la cola");
     } catch (err) {
       onApiError(err);
     }
@@ -81,18 +89,25 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
     } else setMsg((err as Error).message);
   }
 
-  const remove = (id: string) =>
-    api(`/api/rooms/${code}/songs/${id}`, { method: "DELETE", token: guest.token }).catch(onApiError);
+  const remove = (q: { id: string; title: string }) =>
+    api(`/api/rooms/${code}/songs/${q.id}`, { method: "DELETE", token: guest.token }).then(() => notify(`Quitada: ${q.title}`), onApiError);
+
+  // Sin Web Share (p. ej. Firefox de escritorio) se copia el link
+  const share = () =>
+    navigator.share
+      ? navigator.share({ title: "Karaoke", url: location.href }).catch(() => {})
+      : navigator.clipboard.writeText(location.href).then(() => notify("Link de la sala copiado"), () => notify(location.href));
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 p-4 pb-10">
+      {error && <p role="alert" className="sticky top-0 z-40 -mx-4 bg-flare p-3 text-center font-semibold text-ink">Sin conexión con la sala, reintentando…</p>}
       <header className="flex items-start justify-between gap-3 border-b border-dashed border-rule pb-4">
         <div className="min-w-0">
           <p className="truncate text-dim">{state.room.name ?? "Sala"}</p>
           <p className="truncate font-display text-3xl font-extrabold uppercase">Hola, {guest.nickname}</p>
           <div className="mt-2"><RoomCode code={code} /></div>
         </div>
-        <button onClick={() => navigator.share?.({ title: "Karaoke", url: location.href })}
+        <button onClick={share}
           className="min-h-11 shrink-0 rounded-sm border border-rule px-3 py-2 hover:border-paper">Compartir</button>
       </header>
 
@@ -146,7 +161,7 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
                   <p className="truncate">{q.title}</p>
                 </div>
                 {mine && (
-                  <button onClick={() => remove(q.id)} aria-label={`Quitar ${q.title}`}
+                  <button onClick={() => remove(q)} aria-label={`Quitar ${q.title}`}
                     className="min-h-11 rounded-sm px-3 py-2 text-dim hover:bg-ink hover:text-paper">Quitar</button>
                 )}
               </li>
@@ -154,6 +169,7 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
           })}
         </ol>
       </section>
+      {toast}
     </main>
   );
 }

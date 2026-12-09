@@ -160,12 +160,14 @@ await test("el host reordena desde la TV", async () => {
   await phone.getByRole("button", { name: "Agregar" }).click();
   await aside.locator("ol li").nth(1).getByText("Ana").waitFor();
   await aside.locator("ol li").nth(1).getByRole("button", { name: "Subir" }).click();
+  await tv.getByText(/sube al puesto 1/).waitFor();
   await aside.locator("ol li").nth(0).getByText("Ana").waitFor();
   await phone.getByText("¡Te toca en la siguiente!").waitFor();
 });
 
 await test("el invitado quita su canción y desaparece en la TV", async () => {
   await phone.getByRole("button", { name: /^Quitar/ }).click();
+  await phone.getByText(/^Quitada:/).waitFor();
   await waitFor(async () => (await aside.locator("ol li").count()) === 1, 5000, "que se quite");
 });
 
