@@ -28,7 +28,9 @@ export function bearer(req: Request) {
   return req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
 }
 
-export type Room = { id: string; code: string; name: string | null; host_token_hash: string; status: string };
+export type Room = { id: string; code: string; name: string | null; host_token_hash: string; status: string; settings: string };
+export type Settings = { maxPerPerson?: number }; // 0 o sin definir = sin límite
+export const roomSettings = (room: Room) => JSON.parse(room.settings || "{}") as Settings;
 
 export async function getRoom(db: D1Database, code: string) {
   return db.prepare("SELECT * FROM rooms WHERE code = ? AND status = 'active'").bind(code.toUpperCase()).first<Room>();

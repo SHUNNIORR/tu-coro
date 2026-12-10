@@ -29,6 +29,8 @@
 			"migrations_dir": "migrations"
 		}
 	],
+	// Caché de búsquedas de YouTube (24 h). Sin id: wrangler la crea sola en el primer deploy.
+	"kv_namespaces": [{ "binding": "SEARCH_CACHE" }],
 	"durable_objects": {
 		"bindings": [{ "name": "ROOM_HUB", "class_name": "RoomHub" }]
 	},

@@ -17,7 +17,7 @@
 
 1. **El host crea la sala** en la TV o laptop que va a poner los videos. Toca "Empezar karaoke" (desbloquea el audio y pone la pantalla completa).
 2. **Los invitados escanean el QR** o escriben el código de 6 letras. Solo piden un nickname, sin registro.
-3. **Cada invitado pega un link de YouTube.** La app valida que el video se pueda reproducir fuera de YouTube antes de encolarlo.
+3. **Cada invitado busca su canción o pega un link de YouTube.** La búsqueda trae versiones karaoke que se pueden reproducir fuera de YouTube, y la app vuelve a validar el video antes de encolarlo.
 4. **La TV reproduce en estricto orden de llegada.** Cuando termina una canción pasa sola a la siguiente; si un video falla, lo salta.
 5. **Todos ven la cola en vivo.** En el celular aparece "Sonando en estos momentos...", la cola y "Te toca en N". En la TV, el panel lateral (el *talón*) se agranda en los últimos 30 segundos para que todos vean quién sigue.
 
@@ -65,6 +65,9 @@ sequenceDiagram
 
 - **Salas sin registro.** El host recibe un token secreto guardado en su navegador; solo esa pantalla controla la sala. Otra persona que abra `/tv` no puede manejar nada.
 - **Unirse por QR o código.** El QR se genera en el cliente con `qrcode`; el código de 6 letras sirve para escribirlo a mano. El celular puede compartir el link con Web Share o copiarlo.
+- **Búsqueda dentro de la app.** Un solo campo: si escribes un artista o canción busca (agrega "karaoke" a la búsqueda) y si pegas un link lo agrega directo. Cada búsqueda queda guardada 24 h en KV para no gastar la cuota de YouTube.
+- **Cambiar nickname y color.** Desde el celular, en "Cambiar nombre o color". La cola y la TV se actualizan al instante.
+- **Límite de canciones por persona.** El host lo elige en la TV antes de empezar (sin límite, 1, 2, 3 o 5). Cuenta solo las que esperan en cola, no la que está sonando.
 - **Cola en orden de llegada.** Si Juan pide, luego Carla y luego Juan otra vez, el orden es Juan, Carla, Juan.
 - **Control del host.** Pausar, saltar, subir o bajar canciones y quitar cualquiera. Cada invitado puede quitar las suyas mientras sigan en cola.
 - **Videos bloqueados filtrados.** Los que no permiten reproducirse fuera de YouTube se rechazan al agregarlos, y si alguno falla en la TV se salta solo.
@@ -74,7 +77,7 @@ sequenceDiagram
 
 ## Arquitectura
 
-### Infraestructura actual (fase 1)
+### Infraestructura actual (fases 1 y 2)
 
 Todo corre en el plan gratuito de Cloudflare, sin servidor propio que mantener.
 
@@ -91,9 +94,11 @@ flowchart LR
         Assets[("Assets estáticos")]
         Hub["Durable Object RoomHub<br/>uno por sala, WebSockets<br/>con Hibernation API"]
         D1[("D1 (SQLite)<br/>rooms · participants · queue_items")]
+        KV[("KV<br/>caché de búsquedas 24 h")]
     end
 
     YT["YouTube<br/>oEmbed + reproductor embebido"]
+    YTD["YouTube Data API v3<br/>search.list"]
 
     TV -- HTTP --> W
     Cel -- HTTP --> W
@@ -105,6 +110,8 @@ flowchart LR
     Next -- "lee y escribe" --> D1
     Next -- "avisa: changed" --> Hub
     Next -- "valida el video" --> YT
+    Next -- "busca canciones" --> KV
+    KV -.->|si no está en caché| YTD
     TV -- "reproduce" --> YT
 ```
 
@@ -115,10 +122,12 @@ flowchart LR
 | **D1** | Fuente de verdad: salas, participantes y cola |
 | **Durable Object `RoomHub`** | Mantiene los WebSockets de una sala y reenvía `changed` a todos |
 | **YouTube oEmbed** | Valida que el video exista y se pueda embeber, y trae título y miniatura. No necesita API key |
+| **YouTube Data API v3** | Búsqueda (`search.list`, solo videos embebibles). La key va como Secret `YOUTUBE_API_KEY` y nunca llega al navegador |
+| **KV `SEARCH_CACHE`** | Guarda cada búsqueda 24 h. `search.list` cuesta 100 de las 10.000 unidades diarias, o sea ~100 búsquedas nuevas al día |
 
 Cada cambio en D1 avisa al `RoomHub`, que manda `changed` a todos los sockets, y los clientes vuelven a pedir `GET /api/rooms/CODIGO`. El tiempo de reproducción no se guarda: lo maneja la TV.
 
-### Infraestructura planeada (fases 2 y 3)
+### Infraestructura planeada (fase 3)
 
 Las fases siguen el [plan del proyecto](https://claude.ai/artifact/VqYnt8b5nxrTGo5GwbC8oZ). Lo nuevo está en naranja; el centro sigue siendo el mismo Durable Object por sala.
 
@@ -126,20 +135,18 @@ Las fases siguen el [plan del proyecto](https://claude.ai/artifact/VqYnt8b5nxrTG
 flowchart LR
     subgraph Clientes
         TV["Host: TV o laptop"]
-        Cel["Invitados: PWA instalable<br/>manifest + service worker"]
+        Cel["Invitados: celulares"]
     end
 
     subgraph CF["Cloudflare"]
         W["worker.ts"]
         Next["Next.js vía OpenNext"]
         Hub["RoomHub (Durable Object)<br/>+ reacciones en la TV"]
-        D1[("D1<br/>+ nickname y color, límite de canciones<br/>+ historial, favoritos, salas guardadas")]
-        KV[("KV<br/>caché de búsquedas 24 h")]
-        Sec{{"Secrets<br/>API key de YouTube · claves VAPID"}}
+        D1[("D1<br/>+ historial, favoritos, salas guardadas")]
+        Sec{{"Secrets<br/>claves VAPID"}}
         Cron["Cron Trigger diario<br/>cierra salas inactivas"]
     end
 
-    YTD["YouTube Data API v3<br/>search.list · videos.list"]
     Push["Servicio Web Push<br/>del navegador"]
 
     Cel --> W
@@ -148,25 +155,23 @@ flowchart LR
     W --> Next
     Next --> D1
     Next --> Hub
-    Next -- "busca canciones" --> KV
-    KV -.->|si no está en caché| YTD
     Sec -.->|solo en el servidor| Next
     Next -- "te toca pronto" --> Push
     Push -.-> Cel
     Cron --> D1
 
     classDef nuevo fill:#ff5b1f22,stroke:#ff5b1f,stroke-width:2px
-    class KV,Sec,Cron,YTD,Push nuevo
+    class Sec,Cron,Push nuevo
 ```
 
 | Fase | Qué agrega | Infraestructura nueva |
 | --- | --- | --- |
 | **1 · MVP jugable** (hecha) | Crear sala, unirse por QR, encolar pegando un link, la TV reproduce en orden, talón a 30 s, salta videos con error. El host ya puede reordenar y quitar. | Workers + D1 + Durable Object |
-| **2 · Comodidad** | Búsqueda dentro de la app, cambiar nickname y color, límite de canciones por persona, instalable como PWA | **YouTube Data API** con la key como **Secret**, **KV** para cachear búsquedas (la cuota de `search.list` es de 100 llamadas al día), manifest y service worker |
+| **2 · Comodidad** (hecha) | Búsqueda dentro de la app, cambiar nickname y color, límite de canciones por persona. Se decidió no hacerla instalable como PWA. | **YouTube Data API** con la key como **Secret**, **KV** para cachear búsquedas (la cuota de `search.list` es de ~100 búsquedas al día) |
 | **3 · Extras** | Aviso de turno por push, historial y favoritos, reacciones en la TV, salas guardadas | **Web Push** con claves VAPID, tablas nuevas en D1, mensajes de reacción por el `RoomHub` |
 | Mantenimiento | Cerrar salas con más de 24 h sin actividad | **Cron Trigger** diario |
 
-Una noche típica (4 h, 10 personas) queda muy por debajo de los límites gratis de Workers, D1 y Durable Objects. El único límite que hay que vigilar en la fase 2 es la cuota de búsqueda de YouTube, por eso va la caché en KV.
+Una noche típica (4 h, 10 personas) queda muy por debajo de los límites gratis de Workers, D1, KV y Durable Objects. El único límite que hay que vigilar es la cuota de búsqueda de YouTube; si se acaba, la app lo dice y se puede seguir pegando links.
 
 ## Estructura del código
 
@@ -176,6 +181,7 @@ Una noche típica (4 h, 10 personas) queda muy por debajo de los límites gratis
 | `src/app/r/[code]/tv/page.tsx` | Pantalla del host: reproductor de YouTube + talón con cola y QR (se agranda en los últimos 30 s) |
 | `src/app/r/[code]/page.tsx` | Invitado: nickname, "Sonando en estos momentos...", agregar link, cola |
 | `src/app/api/rooms/**` | API: crear sala, unirse, agregar/quitar/reordenar canciones, avanzar (`advance`) |
+| `src/app/api/rooms/[code]/search/route.ts` | Búsqueda en YouTube con caché en KV |
 | `src/lib/youtube.ts` | Saca el ID del video de cualquier formato de link (`youtu.be`, `watch?v=`, `shorts/`…) |
 | `worker.ts` | Worker propio: `/ws/*` → Durable Object `RoomHub`; el resto → Next.js |
 | `migrations/` | Esquema D1 |
@@ -187,6 +193,7 @@ Requiere Node 22+ (`nvm use 22`).
 
 ```bash
 npm install
+cp .dev.vars.example .dev.vars   # y pon tu YOUTUBE_API_KEY (sin key la búsqueda se apaga y se pegan links)
 npm run db:migrate:local   # crea las tablas en el D1 local
 npm run preview            # build de OpenNext + wrangler dev en http://localhost:8787
 ```
@@ -201,7 +208,7 @@ Para probar desde el celular en la misma red, abre `http://<ip-de-tu-mac>:8787` 
 | Comando | Qué prueba |
 | --- | --- |
 | `npm test` | Parser de links de YouTube |
-| `npm run test:api` | 25 casos límite de la API (con el servidor corriendo) |
+| `npm run test:api` | 31 casos límite de la API, incluidos nickname/color, límite por persona y búsqueda (con el servidor corriendo) |
 | `npm run test:e2e` | TV + celular en Chrome sin ventana y sin sonido: unirse, encolar, avanzar, saltar, reordenar, videos bloqueados (con el servidor corriendo y Google Chrome instalado) |
 
 Con `RESTART_CMD="<cómo reiniciar el servidor>"`, `test:e2e` también prueba la reconexión del WebSocket.
@@ -214,7 +221,8 @@ La app ya está publicada en **https://tu-coro.jperezpenaranda.workers.dev**. Pa
 npx wrangler login
 npx wrangler d1 create tu-coro-db      # copia el database_id en wrangler.jsonc
 npm run db:migrate:remote
-npm run deploy
+npx wrangler secret put YOUTUBE_API_KEY  # la key de YouTube Data API v3
+npm run deploy                          # el primer deploy crea solo el KV de la caché
 ```
 
 Para publicar cambios en la cuenta actual basta con `npm run deploy` (y `npm run db:migrate:remote` si hay migraciones nuevas).

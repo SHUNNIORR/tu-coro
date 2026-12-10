@@ -278,5 +278,50 @@ await test("solo el host termina la sala; después nadie entra ni agrega y el GE
   assert.equal((await call("/api/rooms/ZZZZZZ")).status, 404, "una sala inexistente sigue dando 404");
 });
 
+// ---------- Fase 2: nickname/color, límite, búsqueda ----------
+await test("el invitado cambia nickname y color; respeta duplicados y colores válidos", async () => {
+  const r = await newRoom("Perfil");
+  const ana = (await join(r.code, "Ana")).data;
+  await join(r.code, "Beto");
+  const edit = (body, token = ana.token) => call(`/api/rooms/${r.code}/join`, { method: "PATCH", body, token });
+  assert.equal((await edit({ nickname: "La Voz", color: "#22c55e" })).status, 200);
+  assert.equal((await edit({ nickname: "beto" })).status, 409);
+  assert.equal((await edit({ color: "red" })).status, 400);
+  assert.equal((await edit({ nickname: "  " })).status, 400);
+  assert.equal((await edit({ nickname: "X" }, "malo")).status, 401);
+  await add(r.code, ana.token, OK_VIDEO);
+  const q = (await state(r.code)).queue[0];
+  assert.deepEqual([q.nickname, q.color], ["La Voz", "#22c55e"], "la cola muestra el nombre y color nuevos");
+});
+
+await test("límite por persona: solo el host lo cambia y cuenta solo las que esperan", async () => {
+  const r = await newRoom("Límite");
+  const ana = (await join(r.code, "Ana")).data;
+  const limit = (maxPerPerson, token = r.hostToken) => call(`/api/rooms/${r.code}`, { method: "PATCH", body: { maxPerPerson }, token });
+  assert.equal((await limit(1, ana.token)).status, 403);
+  assert.equal((await limit(-1)).status, 400);
+  assert.equal((await limit(1.5)).status, 400);
+  assert.equal((await limit(1)).status, 200);
+  assert.equal((await state(r.code)).room.settings.maxPerPerson, 1);
+  assert.equal((await add(r.code, ana.token, OK_VIDEO)).status, 201);
+  const over = await add(r.code, ana.token, OK_VIDEO_2);
+  assert.equal(over.status, 409);
+  assert.match(over.data.error, /Ya tienes 1 canción/);
+  await advance(r.code, r.hostToken); // la suya pasa a sonar: ya puede pedir otra
+  assert.equal((await add(r.code, ana.token, OK_VIDEO_2)).status, 201);
+  assert.equal((await limit(0)).status, 200);
+  assert.equal((await add(r.code, ana.token, OK_VIDEO_3)).status, 201, "0 = sin límite");
+});
+
+await test("la búsqueda pide estar en la sala y al menos 2 letras", async () => {
+  const r = await newRoom("Búsqueda");
+  const ana = (await join(r.code, "Ana")).data;
+  assert.equal((await call(`/api/rooms/${r.code}/search?q=queen`)).status, 401);
+  assert.equal((await call(`/api/rooms/${r.code}/search?q=q`, { token: ana.token })).status, 400);
+  const res = await call(`/api/rooms/${r.code}/search?q=queen`, { token: ana.token });
+  assert.ok([200, 503].includes(res.status), "200 con key o caché; 503 sin key");
+  if (res.status === 200) assert.ok(Array.isArray(res.data.results));
+});
+
 console.log(`\n${passed} OK, ${failed.length} fallidas`);
 process.exit(failed.length ? 1 : 0);

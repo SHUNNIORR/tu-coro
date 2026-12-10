@@ -2,6 +2,9 @@
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { api, guestKey, useRoom, useStored, type Guest } from "@/lib/client";
+import { COLOR_NAMES, COLORS } from "@/lib/colors";
+import { parseYouTubeId } from "@/lib/youtube";
+import type { SearchResult } from "@/app/api/rooms/[code]/search/route";
 import { RoomClosed } from "@/components/RoomClosed";
 import { RoomCode } from "@/components/RoomCode";
 import { useToast } from "@/components/Toast";
@@ -14,7 +17,7 @@ export default function GuestRoom() {
 
   if (guest === undefined) return null;
   if (!guest) return <Join code={code} onJoin={setGuest} />;
-  return <Room code={code} guest={guest} />;
+  return <Room code={code} guest={guest} onEdit={setGuest} />;
 }
 
 function Join({ code, onJoin }: { code: string; onJoin: (g: Guest) => void }) {
@@ -54,11 +57,13 @@ function Join({ code, onJoin }: { code: string; onJoin: (g: Guest) => void }) {
   );
 }
 
-function Room({ code, guest }: { code: string; guest: Guest }) {
+function Room({ code, guest, onEdit }: { code: string; guest: Guest; onEdit: (g: Guest) => void }) {
   const { state, error, closed } = useRoom(code);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [results, setResults] = useState<SearchResult[] | null>(null);
+  const [editing, setEditing] = useState(false);
   const [toast, notify] = useToast("inset-x-4 bottom-6 flex justify-center");
 
   if (closed) return <RoomClosed />;
@@ -68,18 +73,35 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
   const playing = state.queue.find((q) => q.status === "playing");
   const queued = state.queue.filter((q) => q.status === "queued");
   const myNext = queued.findIndex((q) => q.participant_id === guest.id);
+  const max = state.room.settings.maxPerPerson ?? 0;
+  const mineCount = queued.filter((q) => q.participant_id === guest.id).length;
 
-  async function add(e: React.FormEvent) {
+  // Un solo campo: si es un link de YouTube se agrega directo, si no se busca
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setMsg(null);
+    const id = parseYouTubeId(url);
     try {
-      await api(`/api/rooms/${code}/songs`, { body: { url }, token: guest.token });
-      setUrl("");
-      notify("Canción agregada a la cola");
+      if (id) await add(id);
+      else setResults((await api<{ results: SearchResult[] }>(`/api/rooms/${code}/search?q=${encodeURIComponent(url)}`, { token: guest.token })).results);
     } catch (err) {
       onApiError(err);
     }
+    setBusy(false);
+  }
+
+  async function add(youtubeId: string) {
+    await api(`/api/rooms/${code}/songs`, { body: { url: `https://youtu.be/${youtubeId}` }, token: guest.token });
+    setUrl("");
+    setResults(null);
+    notify("Canción agregada a la cola");
+  }
+
+  async function pick(r: SearchResult) {
+    setBusy(true);
+    setMsg(null);
+    await add(r.id).catch(onApiError);
     setBusy(false);
   }
 
@@ -106,12 +128,17 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
       <header className="flex items-start justify-between gap-3 border-b border-dashed border-rule pb-4">
         <div className="min-w-0">
           <p className="truncate text-dim">{state.room.name ?? "Sala"}</p>
-          <p className="truncate font-display text-3xl font-extrabold uppercase">Hola, {guest.nickname}</p>
+          <p className="truncate font-display text-3xl font-extrabold uppercase" style={{ color: guest.color }}>Hola, {guest.nickname}</p>
+          <button onClick={() => setEditing(!editing)} aria-expanded={editing} className="min-h-11 text-dim underline hover:text-paper">
+            {editing ? "Cerrar" : "Cambiar nombre o color"}
+          </button>
           <div className="mt-2"><RoomCode code={code} /></div>
         </div>
         <button onClick={share}
           className="min-h-11 shrink-0 rounded-sm border border-rule px-3 py-2 hover:border-paper">Compartir</button>
       </header>
+
+      {editing && <EditMe code={code} guest={guest} onSaved={(g) => (onEdit(g), setEditing(false), notify("Listo, así te anunciamos"))} />}
 
       <section aria-live="polite">
         <h2 className="text-dim">Sonando en estos momentos...</h2>
@@ -134,17 +161,41 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
         </p>
       )}
 
-      <form onSubmit={add} className="flex flex-col gap-2">
-        <label htmlFor="url" className="font-semibold">Pide una canción <span className="font-normal text-dim">(pega el link de YouTube)</span></label>
+      <form onSubmit={submit} className="flex flex-col gap-2">
+        <label htmlFor="url" className="font-semibold">Pide una canción <span className="font-normal text-dim">(búscala o pega el link de YouTube)</span></label>
         <div className="flex gap-2">
-          <input id="url" type="url" required value={url} onChange={(e) => setUrl(e.target.value)}
-            className="min-w-0 flex-1 rounded-sm border border-rule bg-stage px-3 py-3 placeholder:text-dim" placeholder="https://youtu.be/…" />
+          <input id="url" type="search" required value={url} onChange={(e) => setUrl(e.target.value)} enterKeyHint="search"
+            className="min-w-0 flex-1 rounded-sm border border-rule bg-stage px-3 py-3 placeholder:text-dim" placeholder="Artista o canción…" />
           <button disabled={busy} className="rounded-sm bg-flare px-4 font-semibold text-ink hover:brightness-110 active:brightness-90 disabled:opacity-50">
-            {busy ? "Agregando…" : "Agregar"}
+            {busy ? "Un momento…" : parseYouTubeId(url) ? "Agregar" : "Buscar"}
           </button>
         </div>
+        {max > 0 && <p className="text-dim">Hasta {max} {max === 1 ? "canción" : "canciones"} en cola por persona. Tienes {mineCount}.</p>}
         {msg && <p role="alert" className="text-flare">{msg}</p>}
       </form>
+
+      {results && (
+        <section aria-label="Resultados de búsqueda">
+          <h2 className="mb-1 flex items-baseline justify-between border-b border-rule pb-2">
+            <span className="font-display text-2xl font-extrabold uppercase">Resultados</span>
+            <button onClick={() => setResults(null)} className="min-h-11 px-2 text-dim hover:text-paper">Cerrar</button>
+          </h2>
+          {results.length === 0 && <p className="py-3 text-dim">No encontramos nada. Prueba con otro nombre.</p>}
+          <ul>
+            {results.map((r) => (
+              <li key={r.id} className="flex items-center gap-3 border-b border-rule py-3">
+                {r.thumbnail && <img src={r.thumbnail} alt="" width={96} height={54} className="h-14 w-24 shrink-0 rounded-sm object-cover" />}
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2">{r.title}</p>
+                  <p className="truncate text-dim">{r.channel}</p>
+                </div>
+                <button onClick={() => pick(r)} disabled={busy} aria-label={`Agregar ${r.title}`}
+                  className="min-h-11 shrink-0 rounded-sm bg-flare px-3 font-semibold text-ink hover:brightness-110 disabled:opacity-50">Agregar</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section>
         <h2 className="mb-1 flex items-baseline justify-between border-b border-rule pb-2">
@@ -173,5 +224,49 @@ function Room({ code, guest }: { code: string; guest: Guest }) {
       </section>
       {toast}
     </main>
+  );
+}
+
+function EditMe({ code, guest, onSaved }: { code: string; guest: Guest; onSaved: (g: Guest) => void }) {
+  const [nickname, setNickname] = useState(guest.nickname);
+  const [color, setColor] = useState(guest.color);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api<{ nickname: string }>(`/api/rooms/${code}/join`, { method: "PATCH", body: { nickname, color }, token: guest.token });
+      const g = { ...guest, nickname: res.nickname, color };
+      localStorage.setItem(guestKey(code), JSON.stringify(g));
+      onSaved(g);
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="flex flex-col gap-3 border border-rule p-4">
+      <label htmlFor="new-nickname" className="font-semibold">Tu nombre en el cartel</label>
+      <input id="new-nickname" required value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={24}
+        className="rounded-sm border border-rule bg-stage px-4 py-3 text-lg" />
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="mb-2 font-semibold">Tu color</legend>
+        {COLORS.map((c, i) => (
+          <label key={c} className="cursor-pointer">
+            <input type="radio" name="color" value={c} checked={color === c} onChange={() => setColor(c)} className="peer sr-only" />
+            <span aria-hidden className="block size-11 rounded-full border-4 border-transparent peer-checked:border-paper peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-paper" style={{ background: c }} />
+            <span className="sr-only">{COLOR_NAMES[i]}</span>
+          </label>
+        ))}
+      </fieldset>
+      <button disabled={busy} className="rounded-sm bg-flare px-4 py-3 font-display text-xl font-extrabold text-ink uppercase hover:brightness-110 disabled:opacity-50">
+        {busy ? "Guardando…" : "Guardar"}
+      </button>
+      {error && <p role="alert" className="text-flare">{error}</p>}
+    </form>
   );
 }

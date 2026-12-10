@@ -13,8 +13,8 @@ export type QueueItem = {
   nickname: string;
   color: string;
 };
-export type RoomState = { room: { code: string; name: string | null }; queue: QueueItem[] };
-export type Guest = { id: string; token: string; nickname: string };
+export type RoomState = { room: { code: string; name: string | null; settings: { maxPerPerson?: number } }; queue: QueueItem[] };
+export type Guest = { id: string; token: string; nickname: string; color?: string };
 
 export const hostKey = (code: string) => `karaoke:host:${code}`;
 export const guestKey = (code: string) => `karaoke:guest:${code}`;

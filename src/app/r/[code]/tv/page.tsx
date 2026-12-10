@@ -160,6 +160,9 @@ export default function TvScreen() {
       notify(`No se pudo terminar la sala: ${e.message}`, true);
     });
 
+  const setLimit = (maxPerPerson: number) =>
+    api(`/api/rooms/${code}`, { method: "PATCH", body: { maxPerPerson }, token }).catch((e: Error) => notify(e.message, true));
+
   const shown = queued;
   // Jerarquía de cartel de festival: la siguiente canción en grande, las demás bajan de tamaño
   const billing = ["text-6xl", "text-5xl", "text-4xl", "text-4xl", "text-4xl"];
@@ -179,6 +182,14 @@ export default function TvScreen() {
               Empezar karaoke
             </button>
             <p className="text-xl text-dim">Activa el sonido y la pantalla completa</p>
+            <label className="flex items-center gap-3 text-2xl">
+              Canciones en cola por persona
+              <select value={state?.room.settings.maxPerPerson ?? 0} onChange={(e) => setLimit(Number(e.target.value))}
+                className="rounded-sm border border-rule bg-stage px-3 py-2">
+                <option value={0}>Sin límite</option>
+                {[1, 2, 3, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
           </div>
         )}
         {started && !playing && (

@@ -1,4 +1,4 @@
-import { env, fail, getRoom, isHost, json, notifyRoom } from "@/lib/server";
+import { env, fail, getRoom, isHost, json, notifyRoom, roomSettings } from "@/lib/server";
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/rooms/[code]">) {
   const { code } = await ctx.params;
@@ -17,7 +17,22 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/rooms/[code]">)
   )
     .bind(room.id)
     .all();
-  return json({ room: { code: room.code, name: room.name }, queue: results });
+  return json({ room: { code: room.code, name: room.name, settings: roomSettings(room) }, queue: results });
+}
+
+// Ajustes de la sala: solo el host. Body: { maxPerPerson } (canciones en cola por persona, 0 = sin límite)
+export async function PATCH(req: Request, ctx: RouteContext<"/api/rooms/[code]">) {
+  const { code } = await ctx.params;
+  const e = await env();
+  const room = await getRoom(e.DB, code);
+  if (!room) return fail("La sala no existe o ya se cerró", 404);
+  if (!(await isHost(room, req))) return fail("Solo el host puede cambiar los ajustes", 403);
+  const { maxPerPerson } = (await req.json().catch(() => ({}))) as { maxPerPerson?: number };
+  if (!Number.isInteger(maxPerPerson) || maxPerPerson! < 0 || maxPerPerson! > 20) return fail("Límite inválido (0 a 20)");
+  const settings = { ...roomSettings(room), maxPerPerson };
+  await e.DB.prepare("UPDATE rooms SET settings = ? WHERE id = ?").bind(JSON.stringify(settings), room.id).run();
+  await notifyRoom(e, room);
+  return json({ settings });
 }
 
 // Terminar la sala: solo el host. Después de esto no se puede unir nadie ni agregar canciones.
