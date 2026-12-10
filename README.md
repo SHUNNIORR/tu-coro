@@ -207,7 +207,7 @@ npm run preview            # build de OpenNext + wrangler dev en http://localhos
 Usa `npm run preview`, no `npm run dev`: el WebSocket (`/ws/<CODIGO>`) lo atiende `worker.ts`, que solo corre con wrangler.
 Con `next dev` la app funciona pero sin tiempo real (hay que recargar).
 
-Para probar desde el celular en la misma red, abre `http://<ip-de-tu-mac>:8787` (`npx wrangler dev --ip 0.0.0.0`).
+Para probar desde el celular en la misma red, levanta el servidor con `npx wrangler dev --ip 0.0.0.0 --port 8787` y abre la TV con el nombre de la Mac, no con su IP: `http://<nombre>.local:8787` (el nombre sale de `scutil --get LocalHostName`). YouTube no reproduce videos en páginas abiertas desde una IP (error 150) y la TV los saltaría todos. Los celulares sí pueden entrar por `http://<ip-de-tu-mac>:8787`, porque no cargan el video.
 
 ## Pruebas
 
