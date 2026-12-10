@@ -1,4 +1,4 @@
-import { cleanText, env, fail, json, randomToken, sha256 } from "@/lib/server";
+import { cleanText, env, fail, json, notifyRoom, randomToken, sha256 } from "@/lib/server";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // sin I ni O para que se pueda dictar
 
@@ -13,12 +13,14 @@ export async function POST(req: Request) {
   const now = Date.now();
   for (let i = 0; i < 5; i++) {
     const code = roomCode();
+    const id = crypto.randomUUID();
     try {
       await e.DB.prepare(
         "INSERT INTO rooms (id, code, name, host_token_hash, created_at, last_activity) VALUES (?, ?, ?, ?, ?, ?)",
       )
-        .bind(crypto.randomUUID(), code, cleanText(name, 60) || null, await sha256(hostToken), now, now)
+        .bind(id, code, cleanText(name, 60) || null, await sha256(hostToken), now, now)
         .run();
+      await notifyRoom(e, { id, code }); // programa el cierre por inactividad aunque nadie pida nada
       return json({ code, hostToken }, 201);
     } catch (err) {
       if (!String(err).includes("UNIQUE")) throw err;

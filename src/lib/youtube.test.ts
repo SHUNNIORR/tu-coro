@@ -1,6 +1,6 @@
 // Ejecutar: node --experimental-strip-types src/lib/youtube.test.ts
 import assert from "node:assert/strict";
-import { parseYouTubeId } from "./youtube.ts";
+import { parseDuration, parseYouTubeId } from "./youtube.ts";
 
 const id = "dQw4w9WgXcQ";
 for (const u of [
@@ -15,5 +15,12 @@ for (const u of [
 
 for (const u of ["hola", "https://vimeo.com/123", "https://youtube.com/watch?v=corto", "https://evil.com/watch?v=" + id])
   assert.equal(parseYouTubeId(u), null, u);
+
+assert.equal(parseDuration("PT4M13S"), 253);
+assert.equal(parseDuration("PT1H2M"), 3720);
+assert.equal(parseDuration("PT45S"), 45);
+assert.equal(parseDuration("P1DT2H"), 93600);
+assert.equal(parseDuration("P0D"), 0);
+assert.equal(parseDuration("raro"), null);
 
 console.log("youtube.test ok");

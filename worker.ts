@@ -1,6 +1,7 @@
 // Worker propio (ver https://opennext.js.org/cloudflare/howtos/custom-worker):
 // /ws/<CODIGO> va al Durable Object de la sala; todo lo demás lo atiende Next.js.
 import { DurableObject } from "cloudflare:workers";
+import { IDLE_MS } from "./src/lib/limits";
 // `.open-next/worker.js` se genera en el build
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore
@@ -14,7 +15,11 @@ export class RoomHub extends DurableObject<CloudflareEnv> {
   }
 
   async fetch(req: Request) {
-    if (new URL(req.url).pathname === "/broadcast") {
+    const url = new URL(req.url);
+    if (url.pathname === "/broadcast") {
+      // Cada cambio corre la alarma de cierre por inactividad
+      await this.ctx.storage.put("code", url.searchParams.get("code"));
+      await this.ctx.storage.setAlarm(Date.now() + IDLE_MS + 60_000);
       const msg = await req.text();
       for (const ws of this.ctx.getWebSockets()) {
         try {
@@ -27,6 +32,21 @@ export class RoomHub extends DurableObject<CloudflareEnv> {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // Cierra la sala si sigue sin actividad y avisa: TV y celulares piden el estado, reciben 410 y muestran el cierre
+  async alarm() {
+    const code = await this.ctx.storage.get<string>("code");
+    if (!code) return;
+    const res = await this.env.DB.prepare("UPDATE rooms SET status = 'closed' WHERE code = ? AND status = 'active' AND last_activity < ?")
+      .bind(code, Date.now() - IDLE_MS)
+      .run();
+    if (res.meta.changes)
+      for (const ws of this.ctx.getWebSockets()) {
+        try {
+          ws.send(JSON.stringify({ type: "changed" }));
+        } catch {}
+      }
   }
 
   // shortcut: los clientes no mandan nada aparte del ping; el now_playing en vivo de la TV llega cuando haga falta (barra de progreso)

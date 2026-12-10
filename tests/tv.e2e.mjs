@@ -229,6 +229,13 @@ await test("el host termina la sala con confirmación; TV y celular muestran el 
   await late.getByRole("alert").getByText(/cerró/).waitFor();
 });
 
+await test("una sala con más de 2 h sin actividad se cierra sola al abrirla", async () => {
+  const r = await api("/api/rooms", { body: {} });
+  sql(`UPDATE rooms SET last_activity = ${Date.now() - 2 * 60 * 60 * 1000 - 1000} WHERE code = '${r.code}'`);
+  // La pantalla de cierre ya la cubre la prueba de "terminar sala"; aquí basta con que el servidor la dé por cerrada
+  assert.equal((await fetch(`${BASE}/api/rooms/${r.code}`)).status, 410);
+});
+
 await browser.close();
 console.log(`\n${passed} OK, ${failed.length} fallidas`);
 process.exit(failed.length ? 1 : 0);

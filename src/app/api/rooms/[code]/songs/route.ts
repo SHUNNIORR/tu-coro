@@ -1,5 +1,6 @@
 import { env, fail, getParticipant, getRoom, json, notifyRoom, roomSettings } from "@/lib/server";
-import { parseYouTubeId } from "@/lib/youtube";
+import { MAX_VIDEO_SECONDS } from "@/lib/limits";
+import { parseDuration, parseYouTubeId } from "@/lib/youtube";
 
 export async function POST(req: Request, ctx: RouteContext<"/api/rooms/[code]/songs">) {
   const { code } = await ctx.params;
@@ -15,7 +16,6 @@ export async function POST(req: Request, ctx: RouteContext<"/api/rooms/[code]/so
   if (!youtubeId) return fail("Eso no parece un link de YouTube");
 
   // oEmbed no necesita API key y responde 401/403 cuando el video no se puede embeber.
-  // shortcut: no da la duración; si hace falta, pasar a videos.list con API key (fase 2).
   const oembed = await fetch(
     `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${youtubeId}`)}`,
   );
@@ -23,6 +23,17 @@ export async function POST(req: Request, ctx: RouteContext<"/api/rooms/[code]/so
     return fail("Ese video no permite reproducirse fuera de YouTube. Prueba una versión karaoke de otro canal.");
   if (!oembed.ok) return fail("No encontramos ese video (¿es privado o fue borrado?)");
   const meta = (await oembed.json()) as { title: string; author_name?: string; thumbnail_url?: string };
+
+  // La duración viene de videos.list (1 unidad de cuota). Sin key, o si YouTube falla, no se revisa.
+  if (e.YOUTUBE_API_KEY) {
+    const params = new URLSearchParams({ part: "contentDetails", id: youtubeId, key: e.YOUTUBE_API_KEY });
+    const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?${params}`);
+    const iso = res.ok ? ((await res.json()) as { items?: { contentDetails: { duration: string } }[] }).items?.[0]?.contentDetails.duration : undefined;
+    const seconds = iso ? parseDuration(iso) : null;
+    if (seconds === 0) return fail("Las transmisiones en vivo no se pueden pedir. Busca la canción sola.");
+    if (seconds && seconds > MAX_VIDEO_SECONDS)
+      return fail(`Ese video dura ${Math.round(seconds / 60)} minutos. El máximo es ${MAX_VIDEO_SECONDS / 60}: busca la canción sola.`);
+  }
 
   const id = crypto.randomUUID();
   // La posición y el límite por persona se resuelven dentro del mismo INSERT, así dos pedidos simultáneos

@@ -18,3 +18,11 @@ export function parseYouTubeId(input: string): string | null {
   }
   return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
 }
+
+// Duración ISO 8601 de videos.list ("PT4M13S", "PT1H2M", "P1DT2H") a segundos. Las transmisiones en vivo dan "P0D" = 0.
+export function parseDuration(iso: string): number | null {
+  const m = iso.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+  if (!m) return null;
+  const [d, h, min, s] = m.slice(1).map((n) => Number(n ?? 0));
+  return ((d * 24 + h) * 60 + min) * 60 + s;
+}

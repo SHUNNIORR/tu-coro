@@ -1,4 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { IDLE_MS } from "@/lib/limits";
 
 export async function env() {
   return (await getCloudflareContext({ async: true })).env as CloudflareEnv;
@@ -28,12 +29,18 @@ export function bearer(req: Request) {
   return req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
 }
 
-export type Room = { id: string; code: string; name: string | null; host_token_hash: string; status: string; settings: string };
+export type Room = { id: string; code: string; name: string | null; host_token_hash: string; status: string; settings: string; last_activity: number };
 export type Settings = { maxPerPerson?: number }; // 0 o sin definir = sin límite
 export const roomSettings = (room: Room) => JSON.parse(room.settings || "{}") as Settings;
 
+// Una sala inactiva por más de IDLE_MS se cierra al tocarla (la alarma del RoomHub avisa a los que están conectados)
 export async function getRoom(db: D1Database, code: string) {
-  return db.prepare("SELECT * FROM rooms WHERE code = ? AND status = 'active'").bind(code.toUpperCase()).first<Room>();
+  const room = await db.prepare("SELECT * FROM rooms WHERE code = ? AND status = 'active'").bind(code.toUpperCase()).first<Room>();
+  if (room && Date.now() - room.last_activity > IDLE_MS) {
+    await db.prepare("UPDATE rooms SET status = 'closed' WHERE id = ?").bind(room.id).run();
+    return null;
+  }
+  return room;
 }
 
 export async function isHost(room: Room, req: Request) {
@@ -51,11 +58,11 @@ export async function getParticipant(db: D1Database, room: Room, req: Request) {
 }
 
 // Avisa a todos los conectados de la sala que algo cambió; ellos vuelven a pedir el estado.
-export async function notifyRoom(e: CloudflareEnv, room: Room) {
+export async function notifyRoom(e: CloudflareEnv, room: Pick<Room, "id" | "code">) {
   await e.DB.prepare("UPDATE rooms SET last_activity = ? WHERE id = ?").bind(Date.now(), room.id).run();
   try {
     const stub = e.ROOM_HUB.get(e.ROOM_HUB.idFromName(room.code));
-    await stub.fetch("https://room/broadcast", { method: "POST", body: JSON.stringify({ type: "changed" }) });
+    await stub.fetch(`https://room/broadcast?code=${room.code}`, { method: "POST", body: JSON.stringify({ type: "changed" }) });
   } catch (err) {
     // shortcut: en `next dev` no existe el Durable Object; usar `npm run preview` para tiempo real
     console.warn("notifyRoom falló", err);

@@ -17,7 +17,7 @@
   <img src="docs/capturas/tv-sonando.png" alt="Pantalla de la TV: video de YouTube a la izquierda y el talón con quién canta, la cola y el QR a la derecha" width="820">
 </p>
 
-**Lo que trae:** salas sin registro con QR · busca canciones sin salir de la app o pega un link · cambia tu nombre y tu color cuando quieras · límite de canciones por persona para que nadie acapare · cola en vivo en todos los celulares · la TV avisa quién sigue.
+**Lo que trae:** salas sin registro con QR · busca canciones sin salir de la app o pega un link · cambia tu nombre y tu color cuando quieras · límite de canciones por persona para que nadie acapare · canciones de hasta 10 minutos · cola en vivo en todos los celulares · la TV avisa quién sigue.
 
 ## Cómo funciona
 
@@ -74,6 +74,8 @@ sequenceDiagram
 - **Búsqueda dentro de la app.** Un solo campo: si escribes un artista o canción busca (agrega "karaoke" a la búsqueda) y si pegas un link lo agrega directo. Cada búsqueda queda guardada 24 h en KV para no gastar la cuota de YouTube.
 - **Cambiar nickname y color.** Desde el celular, en "Cambiar nombre o color". La cola y la TV se actualizan al instante.
 - **Límite de canciones por persona.** El host lo elige en la TV antes de empezar (sin límite, 1, 2, 3 o 5). Cuenta solo las que esperan en cola, no la que está sonando.
+- **Canciones de hasta 10 minutos.** Al pedir una canción se revisa su duración con `videos.list` y se rechazan los videos más largos y las transmisiones en vivo. Sin API key no se revisa.
+- **Salas que se cierran solas.** Si pasan 2 horas sin cambios (canciones, turnos, ajustes), la sala se cierra y la TV y los celulares muestran el cierre. Lo hace una alarma del Durable Object de la sala, sin cron.
 - **Cola en orden de llegada.** Si Juan pide, luego Carla y luego Juan otra vez, el orden es Juan, Carla, Juan.
 - **Control del host.** Pausar, saltar, subir o bajar canciones y quitar cualquiera. Cada invitado puede quitar las suyas mientras sigan en cola.
 - **Videos bloqueados filtrados.** Los que no permiten reproducirse fuera de YouTube se rechazan al agregarlos, y si alguno falla en la TV se salta solo.
@@ -126,9 +128,9 @@ flowchart LR
 | **Next.js en Workers** ([OpenNext](https://opennext.js.org/cloudflare)) | Páginas (`/`, `/r/CODIGO`, `/r/CODIGO/tv`) y rutas API |
 | **`worker.ts`** | Worker propio: manda `/ws/*` al Durable Object y el resto a Next.js |
 | **D1** | Fuente de verdad: salas, participantes y cola |
-| **Durable Object `RoomHub`** | Mantiene los WebSockets de una sala y reenvía `changed` a todos |
+| **Durable Object `RoomHub`** | Mantiene los WebSockets de una sala y reenvía `changed` a todos. Su alarma cierra la sala tras 2 h sin actividad |
 | **YouTube oEmbed** | Valida que el video exista y se pueda embeber, y trae título y miniatura. No necesita API key |
-| **YouTube Data API v3** | Búsqueda (`search.list`, solo videos embebibles). La key va como Secret `YOUTUBE_API_KEY` y nunca llega al navegador |
+| **YouTube Data API v3** | Búsqueda (`search.list`, solo videos embebibles) y duración de cada canción pedida (`videos.list`, 1 unidad). La key va como Secret `YOUTUBE_API_KEY` y nunca llega al navegador |
 | **KV `SEARCH_CACHE`** | Guarda cada búsqueda 24 h. `search.list` cuesta 100 de las 10.000 unidades diarias, o sea ~100 búsquedas nuevas al día |
 
 Cada cambio en D1 avisa al `RoomHub`, que manda `changed` a todos los sockets, y los clientes vuelven a pedir `GET /api/rooms/CODIGO`. El tiempo de reproducción no se guarda: lo maneja la TV.
@@ -150,7 +152,6 @@ flowchart LR
         Hub["RoomHub (Durable Object)<br/>+ reacciones en la TV"]
         D1[("D1<br/>+ historial, favoritos, salas guardadas")]
         Sec{{"Secrets<br/>claves VAPID"}}
-        Cron["Cron Trigger diario<br/>cierra salas inactivas"]
     end
 
     Push["Servicio Web Push<br/>del navegador"]
@@ -164,10 +165,9 @@ flowchart LR
     Sec -.->|solo en el servidor| Next
     Next -- "te toca pronto" --> Push
     Push -.-> Cel
-    Cron --> D1
 
     classDef nuevo fill:#ff5b1f22,stroke:#ff5b1f,stroke-width:2px
-    class Sec,Cron,Push nuevo
+    class Sec,Push nuevo
 ```
 
 | Fase | Qué agrega | Infraestructura nueva |
@@ -175,7 +175,7 @@ flowchart LR
 | **1 · MVP jugable** (hecha) | Crear sala, unirse por QR, encolar pegando un link, la TV reproduce en orden, talón a 30 s, salta videos con error. El host ya puede reordenar y quitar. | Workers + D1 + Durable Object |
 | **2 · Comodidad** (hecha) | Búsqueda dentro de la app, cambiar nickname y color, límite de canciones por persona. Se decidió no hacerla instalable como PWA. | **YouTube Data API** con la key como **Secret**, **KV** para cachear búsquedas (la cuota de `search.list` es de ~100 búsquedas al día) |
 | **3 · Extras** | Aviso de turno por push, historial y favoritos, reacciones en la TV, salas guardadas | **Web Push** con claves VAPID, tablas nuevas en D1, mensajes de reacción por el `RoomHub` |
-| Mantenimiento | Cerrar salas con más de 24 h sin actividad | **Cron Trigger** diario |
+| Mantenimiento (hecho) | Cerrar salas con 2 h sin actividad | Alarma del Durable Object `RoomHub` |
 
 Una noche típica (4 h, 10 personas) queda muy por debajo de los límites gratis de Workers, D1, KV y Durable Objects. El único límite que hay que vigilar es la cuota de búsqueda de YouTube; si se acaba, la app lo dice y se puede seguir pegando links.
 

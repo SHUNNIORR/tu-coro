@@ -1,5 +1,6 @@
 // Casos límite de la API. Requiere el servidor corriendo: `npm run preview` (o wrangler dev) y luego `npm run test:api`.
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 
 const BASE = process.env.BASE ?? "http://localhost:8787";
 const OK_VIDEO = "https://youtu.be/dQw4w9WgXcQ"; // embebible
@@ -323,6 +324,18 @@ await test("la búsqueda pide estar en la sala y al menos 2 letras", async () =>
   const res = await call(`/api/rooms/${r.code}/search?q=queen`, { token: ana.token });
   assert.ok([200, 503].includes(res.status), "200 con key o caché; 503 sin key");
   if (res.status === 200) assert.ok(Array.isArray(res.data.results));
+});
+
+await test("videos de más de 10 minutos se rechazan (solo con API key de YouTube)", async () => {
+  // La duración sale de videos.list: sin key (como en CI) no se revisa
+  const hasKey = !process.env.BASE && existsSync(".dev.vars") && /^YOUTUBE_API_KEY=.+/m.test(readFileSync(".dev.vars", "utf8"));
+  const r = await newRoom("Largos");
+  const ana = (await join(r.code, "Ana")).data;
+  const res = await add(r.code, ana.token, "https://youtu.be/dDYzUqUpbQU"); // Queen en Live Aid, 25 min
+  if (!hasKey) return assert.equal(res.status, 201);
+  assert.equal(res.status, 400);
+  assert.match(res.data.error, /dura 25 minutos/);
+  assert.equal((await add(r.code, ana.token, OK_VIDEO)).status, 201, "una canción normal entra");
 });
 
 console.log(`\n${passed} OK, ${failed.length} fallidas`);

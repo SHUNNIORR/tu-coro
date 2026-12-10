@@ -7,7 +7,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/rooms/[code]">)
   if (!room) {
     // 410 deja a los clientes distinguir "terminó" de "no existe" para mostrar la pantalla de cierre
     const closed = await e.DB.prepare("SELECT 1 FROM rooms WHERE code = ? AND status = 'closed'").bind(code.toUpperCase()).first();
-    return closed ? fail("El host terminó esta sala", 410) : fail("La sala no existe", 404);
+    return closed ? fail("Esta sala ya terminó", 410) : fail("La sala no existe", 404);
   }
   const { results } = await e.DB.prepare(
     `SELECT q.id, q.youtube_id, q.title, q.channel, q.thumbnail, q.position, q.status, q.participant_id, p.nickname, p.color
