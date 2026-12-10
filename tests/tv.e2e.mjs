@@ -19,6 +19,8 @@ async function test(name, fn) {
   } catch (err) {
     failed.push(name);
     console.log("✗", name, "\n   ", err.message.split("\n").slice(0, 4).join(" "));
+    // En GitHub Actions la falla aparece como anotación en el resumen de la corrida
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=${name}::${err.message.split("\n").slice(0, 4).join(" ")}`);
   }
 }
 
