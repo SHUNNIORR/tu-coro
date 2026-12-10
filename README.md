@@ -10,8 +10,14 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/SHUNNIORR/tu-coro/actions/workflows/ci.yml"><img src="https://github.com/SHUNNIORR/tu-coro/actions/workflows/ci.yml/badge.svg?branch=main" alt="Estado de CI/CD"></a>
+</p>
+
+<p align="center">
   <img src="docs/capturas/tv-sonando.png" alt="Pantalla de la TV: video de YouTube a la izquierda y el talón con quién canta, la cola y el QR a la derecha" width="820">
 </p>
+
+**Lo que trae:** salas sin registro con QR · busca canciones sin salir de la app o pega un link · cambia tu nombre y tu color cuando quieras · límite de canciones por persona para que nadie acapare · cola en vivo en todos los celulares · la TV avisa quién sigue.
 
 ## Cómo funciona
 
@@ -213,6 +219,24 @@ Para probar desde el celular en la misma red, abre `http://<ip-de-tu-mac>:8787` 
 
 Con `RESTART_CMD="<cómo reiniciar el servidor>"`, `test:e2e` también prueba la reconexión del WebSocket.
 
+## CI/CD
+
+[GitHub Actions](.github/workflows/ci.yml) corre en cada push y pull request:
+
+1. **Pruebas:** lint, parser de links, y luego levanta el servidor local (wrangler + D1 local) para correr `test:api` y `test:e2e` en Chrome sin ventana.
+2. **Despliegue:** solo en `main` y solo si las pruebas pasan. Aplica las migraciones de D1 en remoto, hace `npm run deploy` y revisa que la app responda. Nunca corren dos despliegues a la vez.
+
+En un pull request solo corren las pruebas. También se puede lanzar a mano desde la pestaña Actions.
+
+Para que el despliegue funcione, el repositorio necesita dos secrets en *Settings → Secrets and variables → Actions*:
+
+| Secret | De dónde sale |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare → *My Profile → API Tokens → Create Token*, plantilla **Edit Cloudflare Workers**, agregando el permiso **Account · D1 · Edit** |
+| `CLOUDFLARE_ACCOUNT_ID` | El Account ID que aparece en el panel de Workers de Cloudflare |
+
+La key de YouTube no va en GitHub: es un Secret del Worker (`wrangler secret put YOUTUBE_API_KEY`) y se conserva entre despliegues.
+
 ## Desplegar
 
 La app ya está publicada en **https://tu-coro.jperezpenaranda.workers.dev**. Para desplegar en otra cuenta:
@@ -222,7 +246,7 @@ npx wrangler login
 npx wrangler d1 create tu-coro-db      # copia el database_id en wrangler.jsonc
 npm run db:migrate:remote
 npx wrangler secret put YOUTUBE_API_KEY  # la key de YouTube Data API v3
-npm run deploy                          # el primer deploy crea solo el KV de la caché
+npm run deploy                          # el primer deploy crea el KV de la caché; copia su id en wrangler.jsonc
 ```
 
-Para publicar cambios en la cuenta actual basta con `npm run deploy` (y `npm run db:migrate:remote` si hay migraciones nuevas).
+Para publicar cambios en la cuenta actual basta con hacer push a `main`: el CI/CD prueba y despliega. A mano también sirve `npm run deploy` (y `npm run db:migrate:remote` si hay migraciones nuevas).

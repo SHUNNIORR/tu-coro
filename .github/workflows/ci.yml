@@ -1,0 +1,63 @@
+# Pruebas en cada push y pull request; despliegue a Cloudflare solo cuando main pasa todo.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+      # Servidor local (wrangler dev + D1 local) para las pruebas de API y de punta a punta.
+      # Sin YOUTUBE_API_KEY la búsqueda responde 503, que las pruebas aceptan.
+      - name: Levantar el servidor
+        run: |
+          cp .dev.vars.example .dev.vars
+          npm run db:migrate:local
+          nohup npm run preview > preview.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf http://localhost:8787 > /dev/null && exit 0; sleep 2; done
+          cat preview.log; exit 1
+      - run: npm run test:api
+      - run: npm run test:e2e # usa el Google Chrome que ya trae el runner
+      - if: failure()
+        run: tail -100 preview.log
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency: deploy-production # nunca dos despliegues a la vez
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate:remote
+      - run: npm run deploy
+      # La key de YouTube ya es un Secret del Worker y se conserva entre despliegues
+      - name: Verificar que la app responde
+        run: curl -sf https://tu-coro.jperezpenaranda.workers.dev > /dev/null
