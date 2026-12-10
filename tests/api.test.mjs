@@ -326,6 +326,26 @@ await test("la búsqueda pide estar en la sala y al menos 2 letras", async () =>
   if (res.status === 200) assert.ok(Array.isArray(res.data.results));
 });
 
+await test("salir de la sala quita sus canciones en espera, invalida el token y libera el nickname", async () => {
+  const r = await newRoom("Salir");
+  const ana = (await join(r.code, "Ana")).data;
+  const beto = (await join(r.code, "Beto")).data;
+  await add(r.code, ana.token, OK_VIDEO);
+  await advance(r.code, r.hostToken); // la de Ana suena
+  await add(r.code, ana.token, OK_VIDEO_2);
+  await add(r.code, beto.token, OK_VIDEO_3);
+  const leave = (token) => call(`/api/rooms/${r.code}/join`, { method: "DELETE", token });
+  assert.equal((await leave("malo")).status, 401);
+  assert.equal((await leave(ana.token)).status, 200);
+  assert.deepEqual(order(await state(r.code)), ["Ana (salió):playing", "Beto:queued"], "la que suena sigue, la que esperaba se quita");
+  assert.equal((await add(r.code, ana.token, OK_VIDEO)).status, 401, "el token ya no sirve");
+  assert.equal((await leave(ana.token)).status, 401);
+  const again = await join(r.code, "Ana");
+  assert.equal(again.status, 201, "puede volver a entrar con el mismo nombre");
+  assert.equal((await leave(again.data.token)).status, 200);
+  assert.equal((await join(r.code, "ana")).status, 201, "y salir otra vez no choca con el primer 'Ana (salió)'");
+});
+
 await test("videos de más de 10 minutos se rechazan (solo con API key de YouTube)", async () => {
   // La duración sale de videos.list: sin key (como en CI) no se revisa
   const hasKey = !process.env.BASE && existsSync(".dev.vars") && /^YOUTUBE_API_KEY=.+/m.test(readFileSync(".dev.vars", "utf8"));

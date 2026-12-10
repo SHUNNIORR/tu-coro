@@ -64,6 +64,7 @@ function Room({ code, guest, onEdit }: { code: string; guest: Guest; onEdit: (g:
   const [msg, setMsg] = useState<string | null>(null);
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [editing, setEditing] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [toast, notify] = useToast("inset-x-4 bottom-6 flex justify-center");
 
   if (closed) return <RoomClosed />;
@@ -115,6 +116,12 @@ function Room({ code, guest, onEdit }: { code: string; guest: Guest; onEdit: (g:
 
   const remove = (q: { id: string; title: string }) =>
     api(`/api/rooms/${code}/songs/${q.id}`, { method: "DELETE", token: guest.token }).then(() => notify(`Quitada: ${q.title}`), onApiError);
+
+  async function leave() {
+    await api(`/api/rooms/${code}/join`, { method: "DELETE", token: guest.token }).catch(() => {}); // si falla igual se sale de este celular
+    localStorage.removeItem(guestKey(code));
+    location.href = "/";
+  }
 
   // Sin Web Share (p. ej. Firefox de escritorio) se copia el link
   const share = () =>
@@ -222,6 +229,20 @@ function Room({ code, guest, onEdit }: { code: string; guest: Guest; onEdit: (g:
           })}
         </ol>
       </section>
+      {/* Confirmación en dos pasos: salir quita sus canciones en espera */}
+      {confirmLeave ? (
+        <div role="group" aria-label="Confirmar salida" className="flex flex-col gap-2 border border-flare p-4">
+          <p>¿Salir de la sala?{mineCount === 1 && " Se quita tu canción de la cola."}{mineCount > 1 && ` Se quitan tus ${mineCount} canciones de la cola.`}</p>
+          <div className="flex gap-2">
+            <button onClick={leave} className="min-h-11 flex-1 rounded-sm bg-flare px-4 font-semibold text-ink hover:brightness-110">Sí, salir</button>
+            <button onClick={() => setConfirmLeave(false)} className="min-h-11 flex-1 rounded-sm border border-rule px-4 hover:border-paper">Cancelar</button>
+          </div>
+        </div>
+      ) : (
+        <button onClick={() => setConfirmLeave(true)} className="min-h-11 self-start rounded-sm border border-rule px-4 text-dim hover:border-paper hover:text-paper">
+          Salir de la sala
+        </button>
+      )}
       {toast}
     </main>
   );

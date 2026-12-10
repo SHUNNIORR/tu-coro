@@ -73,6 +73,7 @@ sequenceDiagram
 - **Unirse por QR o código.** El QR se genera en el cliente con `qrcode`; el código de 6 letras sirve para escribirlo a mano. El celular puede compartir el link con Web Share o copiarlo.
 - **Búsqueda dentro de la app.** Un solo campo: si escribes un artista o canción busca (agrega "karaoke" a la búsqueda) y si pegas un link lo agrega directo. Cada búsqueda queda guardada 24 h en KV para no gastar la cuota de YouTube.
 - **Cambiar nickname y color.** Desde el celular, en "Cambiar nombre o color". La cola y la TV se actualizan al instante.
+- **Salir de la sala.** El invitado puede irse desde el celular: se quitan sus canciones en espera (la que suena sigue) y su nickname queda libre.
 - **Límite de canciones por persona.** El host lo elige en la TV antes de empezar (sin límite, 1, 2, 3 o 5). Cuenta solo las que esperan en cola, no la que está sonando.
 - **Canciones de hasta 10 minutos.** Al pedir una canción se revisa su duración con `videos.list` y se rechazan los videos más largos y las transmisiones en vivo. Sin API key no se revisa.
 - **Salas que se cierran solas.** Si pasan 2 horas sin cambios (canciones, turnos, ajustes), la sala se cierra y la TV y los celulares muestran el cierre. Lo hace una alarma del Durable Object de la sala, sin cron.
