@@ -25,7 +25,7 @@ jobs:
       - run: npm run lint
       - run: npm test
 
-      # Servidor local (wrangler dev + D1 local) para las pruebas de API y de punta a punta.
+      # Servidor local (wrangler dev + D1 local) para las pruebas de API.
       # Sin YOUTUBE_API_KEY la búsqueda responde 503, que las pruebas aceptan.
       - name: Levantar el servidor
         run: |
@@ -35,7 +35,8 @@ jobs:
           for i in $(seq 1 90); do curl -sf http://localhost:8787 > /dev/null && exit 0; sleep 2; done
           cat preview.log; exit 1
       - run: npm run test:api
-      - run: npm run test:e2e # usa el Google Chrome que ya trae el runner
+      # test:e2e no corre aquí: reproduce videos reales y YouTube no los deja sonar desde servidores de GitHub,
+      # así que la TV los salta como error. Se corre en local antes de subir (ver README).
       - if: failure()
         run: tail -100 preview.log
 

@@ -223,7 +223,7 @@ Con `RESTART_CMD="<cómo reiniciar el servidor>"`, `test:e2e` también prueba la
 
 [GitHub Actions](.github/workflows/ci.yml) corre en cada push y pull request:
 
-1. **Pruebas:** lint, parser de links, y luego levanta el servidor local (wrangler + D1 local) para correr `test:api` y `test:e2e` en Chrome sin ventana.
+1. **Pruebas:** lint, parser de links, y luego levanta el servidor local (wrangler + D1 local) para correr `test:api`. `test:e2e` se corre en local antes de subir: reproduce videos reales y YouTube no los deja sonar desde los servidores de GitHub.
 2. **Despliegue:** solo en `main` y solo si las pruebas pasan. Aplica las migraciones de D1 en remoto, hace `npm run deploy` y revisa que la app responda. Nunca corren dos despliegues a la vez.
 
 En un pull request solo corren las pruebas. También se puede lanzar a mano desde la pestaña Actions.
