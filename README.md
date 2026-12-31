@@ -14,6 +14,11 @@
 </p>
 
 <p align="center">
+  <a href="https://youtu.be/7fyYrd8iej8"><img src="docs/capturas/video-lanzamiento.jpg" alt="Ver el video de lanzamiento de Tu Coro en YouTube" width="820"></a><br>
+  <a href="https://youtu.be/7fyYrd8iej8"><b>▶ Ver el video de lanzamiento</b></a>
+</p>
+
+<p align="center">
   <img src="docs/capturas/tv-sonando.png" alt="Pantalla de la TV: video de YouTube a la izquierda y el talón con quién canta, la cola y el QR a la derecha" width="820">
 </p>
 
